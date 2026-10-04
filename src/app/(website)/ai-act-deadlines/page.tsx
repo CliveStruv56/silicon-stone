@@ -134,10 +134,10 @@ export default function AiActDeadlinesPage() {
           <section id="check" aria-labelledby="check-heading" className="mt-16 rounded-lg border border-border-subtle p-6">
             <h2 id="check-heading" className="text-xl font-semibold text-text-primary">Which of these dates apply to you?</h2>
             <p className="mt-3 max-w-3xl leading-relaxed text-text-muted">
-              Run one of your AI systems through the free Compliance Checker for its likely risk tier, your role and the dates that follow.
+              Answer eight questions about your organisation in the free Exposure Check: whether the Act reaches you, which areas apply and the dates that follow. For one system in depth, use the Compliance Checker.
             </p>
             <p className="mt-5">
-              <Link href="/tools/compliance-checker" className="font-medium text-stone-teal underline underline-offset-4">Use the Compliance Checker</Link>
+              <Link href="/tools/exposure-check" className="font-medium text-stone-teal underline underline-offset-4">Start the Exposure Check</Link>
             </p>
           </section>
         </div>

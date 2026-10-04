@@ -60,6 +60,8 @@ const STATIC_ROUTES: Array<{
   { path: '/products/sector-reports', changeFrequency: 'monthly', priority: 0.6 },
   { path: '/tools', changeFrequency: 'monthly', priority: 0.6 },
   { path: '/tools/compliance-checker', changeFrequency: 'monthly', priority: 0.5 },
+  // Organisation-level front door to the Checker: does the Act reach you at all?
+  { path: '/tools/exposure-check', changeFrequency: 'monthly', priority: 0.6 },
   // Index of the pinned AI Act provisions. The 19 Article pages beneath it are
   // generated below from the pack manifest rather than listed here.
   { path: '/tools/compliance-checker/provisions', changeFrequency: 'monthly', priority: 0.5 },
