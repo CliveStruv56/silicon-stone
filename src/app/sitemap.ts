@@ -49,6 +49,8 @@ const STATIC_ROUTES: Array<{
   { path: '/advisory/modules/regulatory-friction', changeFrequency: 'monthly', priority: 0.5 },
   { path: '/advisory/modules/european-procurement-readiness', changeFrequency: 'monthly', priority: 0.5 },
   { path: '/digital-omnibus', changeFrequency: 'monthly', priority: 0.7 },
+  // Every AI Act application date, read from the pinned rule pack; status flips daily.
+  { path: '/ai-act-deadlines', changeFrequency: 'weekly', priority: 0.7 },
   // US-inbound lead magnet — the guide behind the EU Exposure Briefing (D1).
   { path: '/us-executive-guide', changeFrequency: 'monthly', priority: 0.6 },
   { path: '/products', changeFrequency: 'monthly', priority: 0.6 },

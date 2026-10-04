@@ -99,7 +99,7 @@ export default function DigitalOmnibusPage() {
                   <p className="mt-2 text-xs text-text-muted">{event.basis} · <Source id="timeline">Official timeline</Source></p>
                 </li>)}
               </ol>
-              <p className="mt-8 max-w-3xl text-sm leading-relaxed text-text-muted">These are the main milestones, not a universal deadline for every AI system. Classification, operator role and transitional provisions matter. The December 2026 marking transition concerns certain systems placed on the market before 2 August 2026. <Source id="legislation">Read the amending regulation.</Source></p>
+              <p className="mt-8 max-w-3xl text-sm leading-relaxed text-text-muted">These are the main milestones, not a universal deadline for every AI system. Classification, operator role and transitional provisions matter. The December 2026 marking transition concerns certain systems placed on the market before 2 August 2026. <Source id="legislation">Read the amending regulation.</Source> For every date with what is in force today, see the <Link href="/ai-act-deadlines" className="text-stone-teal underline underline-offset-4">AI Act deadline tracker</Link>.</p>
               <div className="mt-8 border-l-2 border-silicon-amber pl-5">
                 <h3>The wider proposal: milestones still to come</h3>
                 <p className="mt-2 text-sm leading-relaxed text-text-muted">Watch for Parliament’s position, the Council position, agreement on a final text, formal adoption and publication. There is no confirmed application date recorded here for the broader package. <Source id="proposal">Check its current status.</Source></p>
