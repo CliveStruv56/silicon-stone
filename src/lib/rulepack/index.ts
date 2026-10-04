@@ -18,6 +18,11 @@ import sources2026_08_19b from '../../../rulepack/versions/2026-08-19b/sources.j
 import timeline2026_08_19b from '../../../rulepack/versions/2026-08-19b/timeline.json'
 import penalties2026_08_19b from '../../../rulepack/versions/2026-08-19b/penalties.json'
 import rules2026_08_19b from '../../../rulepack/versions/2026-08-19b/rules.json'
+import manifest2026_10_04 from '../../../rulepack/versions/2026-10-04/manifest.json'
+import sources2026_10_04 from '../../../rulepack/versions/2026-10-04/sources.json'
+import timeline2026_10_04 from '../../../rulepack/versions/2026-10-04/timeline.json'
+import penalties2026_10_04 from '../../../rulepack/versions/2026-10-04/penalties.json'
+import rules2026_10_04 from '../../../rulepack/versions/2026-10-04/rules.json'
 
 /**
  * The versioned rule pack: the legal payload behind the AI Act triage engine,
@@ -169,12 +174,32 @@ const PACKS: Record<string, RulePack> = {
     prohibitedPractices: rules2026_08_19b.prohibitedPractices as PackProhibitedPractice[],
     ruleAnchors: rules2026_08_19b.ruleAnchors as Record<string, PackRuleAnchor>,
   },
+  /**
+   * Adds Articles 2 and 22 to the corpus: the Regulation's territorial and
+   * personal scope, and the authorised representative a non-Union provider of a
+   * high-risk system must appoint. Both are what a UK or US organisation asks
+   * first, and the Exposure Check's scope verdict needs to quote them rather
+   * than paraphrase. Article 2 has applied since 2 February 2025 (Chapter I);
+   * Article 22 waits with Chapter III Section 3.
+   *
+   * The four data files and the twenty-eight carried-over corpus files are
+   * byte-identical to 2026-08-19b; same CELEX consolidation, so `corpusCutOff`
+   * does not move.
+   */
+  '2026-10-04': {
+    manifest: manifest2026_10_04 as PackManifest,
+    sources: sources2026_10_04 as Record<string, PackSource>,
+    timeline: timeline2026_10_04 as PackTimelineEntry[],
+    penalties: penalties2026_10_04 as PackPenaltyTier[],
+    prohibitedPractices: rules2026_10_04.prohibitedPractices as PackProhibitedPractice[],
+    ruleAnchors: rules2026_10_04.ruleAnchors as Record<string, PackRuleAnchor>,
+  },
 }
 
 export const AVAILABLE_RULE_PACK_VERSIONS = Object.keys(PACKS).sort()
 
 /** The version served when nothing is pinned. Never "latest" — see below. */
-const DEFAULT_RULE_PACK_VERSION = '2026-08-19b'
+const DEFAULT_RULE_PACK_VERSION = '2026-10-04'
 
 /**
  * The pinned version. Deliberately an explicit version string, never a

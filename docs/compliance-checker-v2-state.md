@@ -26,6 +26,12 @@ This is the one-page orientation. The plan of record is
 > it reaches every in-scope reader, including the minimal-risk one who was
 > previously told there was nothing to do.
 
+> **And Articles 2 and 22 landed, in pack `2026-10-04`** — scope and the
+> authorised representative, added so the planned organisation-level Exposure
+> Check can quote its UK-applicability basis. No engine change: nothing cites
+> them yet. Article 2 has applied since 2 February 2025; Article 22 waits with
+> Chapter III Section 3.
+
 ---
 
 ## How to see it
@@ -170,7 +176,7 @@ fixed; it is only instrumented.
 regression — it is the signal that v2 fixed something, and the test must be moved
 into the v2 suite with its assertion inverted rather than deleted.
 
-The second most likely: **the rule pack is `2026-08-19b` now**, and every pack
+The second most likely: **the rule pack is `2026-10-04` now** (Articles 2 and 22 added for the planned Exposure Check; nothing else changed), and every pack
 change is a version bump. `2026-08-10`, `2026-08-18` and `2026-08-19` are still
 there and still resolvable by `NEXT_PUBLIC_RULEPACK_VERSION`; do not edit any of
 them in place. The `b` suffix is because two packs were cut on the same day —
