@@ -1272,8 +1272,8 @@ These must not be guessed during implementation:
 
 1. ~~Session and generated-report retention periods.~~ **Resolved 2026-08-19: v1's periods, adopted explicitly.** See §23.3.
 2. ~~Whether the report-request email may also be used for marketing; default implementation must treat it as report delivery only.~~ **Resolved 2026-08-19: delivery only.** See §23.3.
-3. Whether anonymous browser-session recovery is desired.
-4. Whether and when external EU AI Act counsel will review the decision matrix.
+3. ~~Whether anonymous browser-session recovery is desired.~~ **Resolved 2026-10-04: yes, within 24 hours** — v1's store, cookie and expiry under a separate key prefix (`compliance-v2/session-schema.ts`, `/api/tools/compliance-checker/v2/session`).
+4. Whether and when external EU AI Act counsel will review the decision matrix. **Owner decision 2026-10-04: the opt-in beta opens before counsel review**, labelled as not yet reviewed; v1 stays the default until review.
 5. The final editorial wording of the disclaimer and privacy notice.
 6. ~~Whether v2 replaces v1 immediately after approval or is released through an extended opt-in beta.~~ **Resolved 2026-08-18: extended opt-in beta.** See §23.
 

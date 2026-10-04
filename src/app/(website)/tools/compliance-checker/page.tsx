@@ -489,10 +489,10 @@ export default function ComplianceCheckerPage() {
               {COMPLIANCE_CHECKER_V2 && !v2Active && (
                 <p className="mt-4 text-sm text-text-muted">
                   <a href="?v2=1" className="text-stone-teal hover:underline">
-                    Try the v2 preview
+                    Try the v2 beta
                   </a>{' '}
                   — a rebuilt assessment that names the exact statutory route behind every result.
-                  It is not yet the version this site stands behind.
+                  Its readings have not yet been reviewed by external counsel.
                 </p>
               )}
             </div>

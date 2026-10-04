@@ -90,11 +90,12 @@ function main() {
   console.log('-'.repeat(64))
   for (const line of [
     'Whether counsel has reviewed the decision matrix. Every proposition is',
-    '  reviewStatus: "internal" and the cards say so on screen. §22.4 is open.',
+    '  reviewStatus: "internal" and the cards say so on screen. §22.4 is open; the owner',
+    '  decided on 2026-10-04 to open the opt-in beta before review, labelled as such.',
     'Whether the questions are comprehensible to someone without legal training.',
-    '  §17.5 wants completion testing with real users; none has been run.',
-    'Whether retention periods and marketing use are settled. §22.1 and §22.2 are',
-    '  open product decisions, and criterion 16 cannot pass until they are recorded.',
+    '  §17.5 wants completion testing with real users; the opt-in beta is where it runs.',
+    'Whether a mail sender is wired. None is: the report is shown on screen via a',
+    '  signed link, and no email is sent until Kit or Resend is connected.',
   ]) {
     console.log(`  ${line}`)
   }

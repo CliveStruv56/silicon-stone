@@ -1,6 +1,5 @@
 import { assessmentQuestions, type AssessmentAnswers } from '@/lib/ai-act-assessment'
 import {
-  CURRENT_CHECKER_SCHEMA_VERSION,
   parseCheckerSchemaVersion,
   type CheckerSchemaVersion,
 } from '@/lib/checker-version'
@@ -72,14 +71,12 @@ export function sanitiseSession(input: unknown): CheckerSession {
     : 0
 
   return {
-    // A session already in the store keeps the version it was written at; a
-    // new one takes the version this build writes. Nothing reads this yet —
-    // it exists so that when v2 starts writing records, the ones already in
-    // Upstash identify themselves rather than having to be guessed at.
+    // This store only ever holds v1 answers: v2 runs have their own schema and
+    // key prefix (`compliance-v2/session-schema.ts`). So a new record is v1 even
+    // when the v2 flag is on — stamping it with the build's current version
+    // would label v1 answers as v2 the day the beta opened.
     schemaVersion:
-      source.schemaVersion === undefined
-        ? CURRENT_CHECKER_SCHEMA_VERSION
-        : parseCheckerSchemaVersion(source.schemaVersion),
+      source.schemaVersion === undefined ? 1 : parseCheckerSchemaVersion(source.schemaVersion),
     answers: sanitiseAnswers(source.answers),
     step,
     showResult: source.showResult === true,

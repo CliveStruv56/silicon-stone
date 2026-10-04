@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { ArrowLeft, ArrowRight, Check, RefreshCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -46,12 +46,67 @@ import { evaluateAssessmentV2 } from '@/lib/compliance-v2/engine/assemble'
  * work, and visibly not the finished article.
  */
 
+const SESSION_ENDPOINT = '/api/tools/compliance-checker/v2/session'
+const AUTOSAVE_DEBOUNCE_MS = 600
+
 export function ComplianceCheckerV2({ exitHref }: { exitHref: string }) {
   const [flow, setFlow] = useState<FlowState>(EMPTY_FLOW)
   const [showResult, setShowResult] = useState(false)
   // Captured once, when the component mounts, so the result carries the date it
   // was actually made on and does not move under a re-render.
   const [assessedAt] = useState(() => new Date().toISOString().slice(0, 10))
+  // 24-hour resume (owner decision 4 October 2026, spec §22.3). Until the
+  // restore round-trip settles autosave stays quiet, or the empty initial state
+  // would race the response and overwrite a stored run — v1's rule, kept.
+  const [restored, setRestored] = useState(false)
+  const [resumed, setResumed] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    fetch(SESSION_ENDPOINT)
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        const session = data?.session
+        if (cancelled || !session || Object.keys(session.answers ?? {}).length === 0) return
+        setFlow({ answers: session.answers, historical: session.historical ?? {}, index: session.index ?? 0 })
+        setShowResult(Boolean(session.showResult))
+        setResumed(true)
+      })
+      .catch(() => {
+        // No store, flag off, or offline: the tool works in memory as before.
+      })
+      .finally(() => {
+        if (!cancelled) setRestored(true)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => {
+    if (!restored || Object.keys(flow.answers).length === 0) return
+    if (saveTimer.current) clearTimeout(saveTimer.current)
+    saveTimer.current = setTimeout(() => {
+      fetch(SESSION_ENDPOINT, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ answers: flow.answers, historical: flow.historical, index: flow.index, showResult }),
+      }).catch(() => {
+        // Best-effort: a failed save must never block the questionnaire.
+      })
+    }, AUTOSAVE_DEBOUNCE_MS)
+    return () => {
+      if (saveTimer.current) clearTimeout(saveTimer.current)
+    }
+  }, [flow, showResult, restored])
+
+  const startAgain = () => {
+    setFlow(EMPTY_FLOW)
+    setShowResult(false)
+    setResumed(false)
+    fetch(SESSION_ENDPOINT, { method: 'DELETE' }).catch(() => {})
+  }
 
   const question = currentQuestion(flow)
   const sections = flowSections(flow)
@@ -96,7 +151,7 @@ export function ComplianceCheckerV2({ exitHref }: { exitHref: string }) {
   if (showResult && result) {
     return (
       <div className="space-y-6">
-        <BetaNotice exitHref={exitHref} />
+        <BetaNotice exitHref={exitHref} resumed={resumed} />
         <ResultV2 result={result} />
         {/*
           Below the result, never in front of it (§20.14). The full result is
@@ -111,10 +166,7 @@ export function ComplianceCheckerV2({ exitHref }: { exitHref: string }) {
           </Button>
           <Button
             variant="ghost"
-            onClick={() => {
-              setFlow(EMPTY_FLOW)
-              setShowResult(false)
-            }}
+            onClick={startAgain}
             className="text-text-muted"
           >
             <RefreshCcw className="h-4 w-4" />
@@ -127,7 +179,7 @@ export function ComplianceCheckerV2({ exitHref }: { exitHref: string }) {
 
   return (
     <div className="space-y-6">
-      <BetaNotice exitHref={exitHref} />
+      <BetaNotice exitHref={exitHref} resumed={resumed} />
 
       <div className="grid gap-6 lg:grid-cols-[220px_1fr]">
         <aside className="space-y-4">
@@ -236,12 +288,13 @@ export function ComplianceCheckerV2({ exitHref }: { exitHref: string }) {
   )
 }
 
-function BetaNotice({ exitHref }: { exitHref: string }) {
+function BetaNotice({ exitHref, resumed = false }: { exitHref: string; resumed?: boolean }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-stone-teal/40 bg-surface-elevated p-4">
       <p className="text-sm text-text-primary">
-        <strong>You are using the v2 preview.</strong> It is not the tool this site currently
-        stands behind, and its result is not yet the finished one.
+        <strong>You are using the Compliance Checker v2 beta.</strong> It covers more of the Act than
+        the current version. Its readings of the Act have not yet been reviewed by external counsel.
+        {resumed && ' We have restored the answers you gave in the last 24 hours.'}
       </p>
       <Link href={exitHref} className="text-sm text-stone-teal hover:underline">
         Back to the current version

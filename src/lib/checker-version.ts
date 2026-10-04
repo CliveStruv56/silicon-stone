@@ -52,7 +52,7 @@ export function parseCheckerSchemaVersion(value: unknown): CheckerSchemaVersion 
  * The engine that produced a result. Bumped when evaluation behaviour changes
  * in a way that would alter a stored result, not on every edit.
  */
-export const CHECKER_VERSION = COMPLIANCE_CHECKER_V2 ? '2.0.0-dev' : '1.0.0'
+export const CHECKER_VERSION = COMPLIANCE_CHECKER_V2 ? '2.0.0-beta.1' : '1.0.0'
 
 /**
  * The question catalogue. Separate from `CHECKER_VERSION` because a question's
@@ -60,7 +60,7 @@ export const CHECKER_VERSION = COMPLIANCE_CHECKER_V2 ? '2.0.0-dev' : '1.0.0'
  * changing at all — which is the case §15.3's `STALE_QUESTION_VERSION` exists
  * to report.
  */
-export const QUESTION_CATALOGUE_VERSION = COMPLIANCE_CHECKER_V2 ? '2.0.0-dev' : '1.0.0'
+export const QUESTION_CATALOGUE_VERSION = COMPLIANCE_CHECKER_V2 ? '2.0.0-beta.1' : '1.0.0'
 
 export interface CheckerVersionStamp {
   schemaVersion: CheckerSchemaVersion

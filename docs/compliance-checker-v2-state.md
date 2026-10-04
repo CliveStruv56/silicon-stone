@@ -1,7 +1,6 @@
 # Compliance Checker v2 — where it is, and what to read first
 
-**Updated:** 2026-08-19 (evening). Phases 0–8 built; **release not taken**. Flag
-dark; v1 unchanged.
+**Updated:** 2026-10-04. Phases 0–8 built. **Owner decision 2026-10-04: open as an opt-in beta before counsel review** (`NEXT_PUBLIC_COMPLIANCE_CHECKER_V2=true` in production; v1 stays the default, v2 reached by the "Try the v2 beta" link). Versions stamp `2.0.0-beta.1`. 24-hour resume added.
 
 This is the one-page orientation. The plan of record is
 `docs/# EU AI Act Compliance Checker v2 — Impl.md`; per-phase history is
@@ -151,9 +150,7 @@ what unblocked release criterion 16.
 
 Open (spec §22, two remaining) — **do not guess these**:
 
-1. Whether anonymous browser-session recovery is wanted. Deliberately not
-   resolved by lengthening the 24-hour session: recovery is a feature to decide
-   on, not a side effect of a retention number.
+1. ~~Whether anonymous browser-session recovery is wanted.~~ **Decided 2026-10-04: yes, 24 hours**, on v1's store under the `sas:checker:v2:` prefix. v1's store now always stamps its own records `schemaVersion: 1`, since it only ever holds v1 answers.
 2. Whether and when external EU AI Act counsel reviews the decision matrix, and
    the final editorial wording of the disclaimer and privacy notice.
 
