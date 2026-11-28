@@ -719,8 +719,20 @@ human, none blocks generation.
 - **Publish guard** — `src/sanity/actions/publishPreflight.tsx` wraps Studio's
   own publish action (wraps, never replaces, so the built-in validation and
   disabled states survive). It **blocks** on an unresolved `[AUTHOR: …]`
-  placeholder and **warns** on a missing or adverse fact-check, an unmatched
-  quotation, or an empty sources list. `src/lib/publish-preflight.ts` holds the
+  placeholder and on drafting scaffolding in the body (since 2026-11-28: a
+  repeated headline, `Subject Line:`, `Preview Text:`, an "Article" heading, a
+  slug shown as link text), and **warns** on a missing or adverse fact-check, an
+  unmatched quotation, an empty sources list, or the writing-pattern limits
+  (dashes and negation-then-correction per 1,000 words; warn-only until
+  2026-12-28, `WRITING_PATTERN_WARN_UNTIL`). The scaffolding judgement lives in
+  `src/lib/article-scaffolding.ts` and is shared three ways: the preflight, the
+  server-side `assertNoScaffolding` before every article `createOrReplace`
+  (`createArticleInSanity`, `scripts/sync-content.ts`), and the article page's
+  strip. The pattern rules in `src/lib/writing-patterns.ts` are a port of
+  SlopMonster's `deslop.py` analysis profile, held to it by a parity fixture
+  whose numbers come from the Python checker (`scripts/writing-patterns-parity.py`);
+  never edit an expected value by hand. Subject line and preview text are their
+  own article fields, never body copy. `src/lib/publish-preflight.ts` holds the
   checks as a pure function so they are testable and cannot drift from what the
   dialog claims. It deliberately does **not** scan `voiceEditNotes` — that field
   lists the outstanding placeholders, so scanning it would block every

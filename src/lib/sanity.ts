@@ -3,7 +3,8 @@ import { createClient } from '@sanity/client';
 import crypto from 'crypto';
 import { apiVersion, dataset, projectId } from '../sanity/env';
 import { CATEGORIES_QUERY } from '../sanity/lib/queries';
-import { markdownToPortableText, stripAuthoringPreamble } from './markdown-to-portable-text';
+import { extractAuthoringFurniture, markdownToPortableText } from './markdown-to-portable-text';
+import { assertNoScaffolding } from './article-scaffolding';
 import { CLAUDE_MODEL } from './anthropic';
 import { normalizeUrl } from './citations';
 import { SANITY_TIMEOUT_MS } from './timeouts';
@@ -36,6 +37,13 @@ export interface ArticleData {
     slug: string;
     excerpt: string;
     body: string; // Markdown
+    /**
+     * Newsletter furniture, kept out of the body (Clive, 28 November 2026).
+     * Optional: when the caller has none, the values are read from the
+     * markdown's front matter or legacy `Subject Line:` / `Preview Text:` lines.
+     */
+    subjectLine?: string;
+    previewText?: string;
     contentType: 'signal' | 'deepdive' | 'guide' | 'youtube';
     persona: string;
     seoTitle?: string;
@@ -157,11 +165,16 @@ export async function createArticleInSanity(data: ArticleData) {
     if (!token) throw new Error("Missing SANITY_API_WRITE_TOKEN");
 
     // Convert Markdown to Blocks. Every generation path lands here (/create,
-    // /import and the local-draft `save` command, which skips finalizeDraft), so
-    // this is the one place that guarantees the newsletter furniture the voice
-    // pass adds — duplicate `# Title`, `**Subject Line:**`, `**Preview Text:**`,
-    // `## Article` — never becomes visible body copy.
-    const blocks = markdownToPortableText(stripAuthoringPreamble(data.body, data.title));
+    // /import, the admin Sync button and the local-draft `save` command, which
+    // skips finalizeDraft), so this is the one place that guarantees the
+    // newsletter furniture — a repeated `# Title`, `Subject Line:`,
+    // `Preview Text:`, an `Article` heading — never becomes body copy. It is
+    // removed wherever it sits, and the subject line and preview text go to
+    // their own fields instead.
+    const furniture = extractAuthoringFurniture(data.body, data.title);
+    const blocks = markdownToPortableText(furniture.body);
+    const subjectLine = data.subjectLine?.trim() || furniture.subjectLine;
+    const previewText = data.previewText?.trim() || furniture.previewText;
 
     // Map persona key to valid schema option
     // Schema: 'clara', 'ian', 'sofia', 'citizen'
@@ -199,6 +212,8 @@ export async function createArticleInSanity(data: ArticleData) {
         // publisedAt removed to keep as draft
     };
 
+    if (subjectLine) doc.subjectLine = subjectLine;
+    if (previewText) doc.previewText = previewText;
     if (data.stoneTruth) doc.stoneTruth = data.stoneTruth;
     if (data.actionableInsights && data.actionableInsights.length > 0) {
         doc.actionableInsights = data.actionableInsights;
@@ -256,6 +271,13 @@ export async function createArticleInSanity(data: ArticleData) {
         // useless is still part of what the draft was written from.
         doc.citationSnapshots = dedupeSnapshots(data.citationSnapshots);
     }
+
+    // The server-side half of the scaffolding blocker (Clive, 28 November 2026).
+    // The Studio preflight only runs when someone presses Publish in a browser;
+    // this covers every write that goes through the repo. After the strip above
+    // it fires only on what a strip cannot fix — a slug shown as link text,
+    // which needs words only an editor can supply — or on a strip bug.
+    assertNoScaffolding({ title: data.title, body: blocks });
 
     return await writeClient.createOrReplace(doc);
 }

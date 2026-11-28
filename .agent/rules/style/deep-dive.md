@@ -17,7 +17,7 @@ updated: 2026-05-29
 ## Length & structure
 
 - **Target length:** `3,000–6,000 words`.
-- **Structure:** Title, Subject Line, Preview Text, Methodology Audit (eligible for all 6 cells; claim only cells visibly applied), structured sections with clear navigation (headings), data visualizations/framework tables, and a Stone Truth Callout.
+- **Structure:** Title, Subject Line and Preview Text (front matter, never in the body), then Methodology Audit (eligible for all 6 cells; claim only cells visibly applied), structured sections with clear navigation (headings), data visualizations/framework tables, and a Stone Truth Callout.
 
 ## Tone & depth
 

@@ -123,7 +123,7 @@ A short, punchy 2-sentence summary
 ===KEYWORDS===
 comma-separated keywords
 ===CONTENT===
-The full piece in markdown, following the structure in the task`;
+The full piece in markdown, following the structure in the task. The body only: do not repeat the title as a heading, and do not write "Subject Line:", "Preview Text:" or an "Article" heading`;
 
     const researchBlock = research
         ? `
@@ -223,11 +223,9 @@ The "content" must be a genuine 30-second scan — state what shifted, why it ma
 
 LENGTH IS A HARD CONSTRAINT, and the one most often missed. 300 words is the ceiling, not a target to approach from above. Before you return, count the words in "content": if it exceeds 300, cut — do not summarise the cut material elsewhere. A Pulse that runs long is not a better Pulse, it is a Signal that nobody asked for.
 
+Title (goes in ===TITLE===, never in "content"): specific and factual.
+
 Markdown structure for "content":
-# [Headline: Specific and factual]
-
-**Stone Truth:** [One sentence stating the structural implication.]
-
 ## What Shifted
 [Two short sentences stating the verified development.]
 
@@ -237,15 +235,17 @@ Markdown structure for "content":
 ## Watch Next
 [One precise indicator or deadline to monitor.]
 
+**Stone Truth:** [One sentence stating the structural implication. It comes last, as in every format.]
+
 Tone: Clinical, concise, actionable.`;
 
         case 'signal':
             return `Write a "Signal" analysis piece (800–1,200 words) for ${persona.role}.
 Goal: "What just happened and what does it actually mean?"
 
-Markdown structure for "content":
-# [Headline: Specific & Urgent]
+Title (goes in ===TITLE===, never in "content"): specific and urgent.
 
+Markdown structure for "content":
 **Executive Summary**: 3 bullet points on why this matters to ${persona.role}s.
 
 ## The Signal
@@ -274,9 +274,9 @@ Tone: Clinical, urgent, actionable.`;
             return `Write a "Deep Dive" forensic report (3,000+ words) — the definitive reference on this topic for ${persona.role}.
 When a full forensic research report is provided above, build on it verbatim: preserve its figures, dates and sources.
 
-Markdown structure for "content":
-# [Headline: Comprehensive & Authoritative]
+Title (goes in ===TITLE===, never in "content"): comprehensive and authoritative.
 
+Markdown structure for "content":
 > **Forensic Summary**: A 150-word abstract of the analysis.
 
 ## 1. The Context
@@ -305,9 +305,9 @@ Tone: Academic but accessible. "The Adult in the Room".`;
         case 'guide':
             return `Write a "Guide" (500–2,000 words) that teaches ${persona.role} how to apply a specific tool or technique relevant to this topic. Practical and operational, not theoretical.
 
-Markdown structure for "content":
-# [Headline: A clear, outcome-oriented "how to" title]
+Title (goes in ===TITLE===, never in "content"): a clear, outcome-oriented "how to" title.
 
+Markdown structure for "content":
 > **What you'll get:** One sentence on the concrete outcome of following this guide.
 
 ## Why This Matters
@@ -398,9 +398,11 @@ const EDIT_SUMMARY_SPEC = `## Voice Edit Summary
 - Structural tics fixed: [list — rule-of-three, summarising kickers, false balance, etc.]
 
 ### House-style corrections
-- UK English: [N] · Smart quotes: [Y/N] · Em-dashes within 3-per-para cap: [Y/N]
+- UK English: [N] · Smart quotes: [Y/N]
+- Dashes: [N in N words; within 5 per 1,000? Y/N]
+- Negation-then-correction ("not X. It is Y", "not X — it is Y", "X, not Y"): [N; within 1 per 1,000, Stone Truth exempt? Y/N; any kept and why]
 - Headlines/subheads: [exclamation marks removed? rhetorical questions rewritten?]
-- Structural furniture + Stone Truth callout preserved: [Y/N]
+- No title heading, Subject Line, Preview Text or "Article" heading in the body: [Y/N] · Stone Truth callout preserved and last: [Y/N]
 - Regulatory labelling (if applicable): [fact/inference/scenario labelled? Last reviewed date?]
 
 ### ⚠ Author specifics needed
@@ -427,7 +429,7 @@ export async function buildVoiceEditPrompt(
         ? `Return plain text in EXACTLY this layout — the two marker lines verbatim, nothing before the first marker and nothing after the summary, no JSON, no code fences:
 
 ===EDITED ARTICLE===
-The full edited article in markdown. Preserve the author's heading structure, front-matter and the Stone Truth callout exactly. Insert [AUTHOR: …] placeholders where only the author can supply a specific — never invent facts.
+The full edited article body in markdown. Preserve the author's section headings and the Stone Truth callout, which stays last. Return the body only: no front matter, no title heading, no "Subject Line:", "Preview Text:" or "Article" heading. Meet the house limits on dashes (5 per 1,000 words) and negation-then-correction sentences (1 per 1,000, Stone Truth exempt) by changing sentence shape; never remove an accuracy qualifier to do it. Insert [AUTHOR: …] placeholders where only the author can supply a specific, and never invent facts.
 ===EDIT SUMMARY===
 The edit summary in the exact structure given above.`
         : `This is an AUDIT pass. Do NOT rewrite the article — leave the prose to the author. Identify every AI tell, house-style breach, and place where a concrete specific is missing.

@@ -4,6 +4,7 @@ import * as path from 'node:path'
 import {
   CITATION_EXPECTED_TYPES,
   MAX_LISTED_PLACEHOLDERS,
+  WRITING_PATTERN_WARN_UNTIL,
   findPlaceholders,
   hasBlocker,
   preflightArticle,
@@ -298,6 +299,83 @@ describe('preflightArticle', () => {
   it('handles an empty document without throwing', () => {
     expect(() => preflightArticle({})).not.toThrow()
     expect(hasBlocker(preflightArticle({}))).toBe(false)
+  })
+})
+
+describe('drafting scaffolding (a blocker since 28 November 2026)', () => {
+  const TITLE = 'AI Servers Are Eating the Memory Market — and Your Laptop Is Losing'
+
+  it('blocks on Subject Line, Preview Text, an Article heading and a repeated headline', () => {
+    const body = [
+      { ...block('AI Servers Are Eating the Memory Market, and Your Laptop Is Losing', 'h'), style: 'h1' },
+      block('Subject Line: Memory is the new bottleneck.', 's'),
+      block('Preview Text: Prices are up.', 'p'),
+      { ...block('Article', 'a'), style: 'h2' },
+      block('The real opening paragraph.', 'o'),
+    ]
+    const issues = preflightArticle(cleanArticle({ title: TITLE, body }))
+    expect(issues.map((i) => [i.id, i.severity])).toEqual([['drafting-scaffolding', 'blocker']])
+    expect(issues[0].title).toBe('4 pieces of drafting scaffolding are still in the body')
+    expect(hasBlocker(issues)).toBe(true)
+  })
+
+  it('blocks on a link whose visible text is a slug', () => {
+    const body = [
+      {
+        _type: 'block',
+        _key: 'l',
+        markDefs: [{ _type: 'link', _key: 'm1', href: '/analysis/britains-data-centre-queue-who-connects-first' }],
+        children: [
+          { text: 'See ' },
+          { text: 'britains-data-centre-queue-who-connects-first', marks: ['m1'] },
+          { text: '.' },
+        ],
+      },
+    ]
+    const issues = preflightArticle(cleanArticle({ title: TITLE, body }))
+    expect(issues.map((i) => i.id)).toEqual(['drafting-scaffolding'])
+  })
+
+  it('finds scaffolding after the prose has started', () => {
+    const body = [block('Opening.', 'a'), block('**Preview Text:** stray', 'b')]
+    expect(preflightArticle(cleanArticle({ title: TITLE, body }))[0].id).toBe('drafting-scaffolding')
+  })
+})
+
+describe('writing-pattern limits (a warning until 28 December 2026)', () => {
+  const words = (n: number) => Array.from({ length: n }, () => 'word').join(' ')
+
+  it('warns, never blocks, on a dash-heavy body', () => {
+    const body = [block(`${words(300)} a — b — c — d`)]
+    const issues = preflightArticle(cleanArticle({ body }))
+    expect(issues.map((i) => [i.id, i.severity])).toEqual([['writing-patterns', 'warning']])
+    expect(issues[0].detail).toContain('Dashes: 3 in')
+    expect(hasBlocker(issues)).toBe(false)
+  })
+
+  it('warns on contrast sentences and lists them', () => {
+    const body = [block('The cause is not demand alone. It is wafer physics. Read it as a metric, not a loss.')]
+    const issue = preflightArticle(cleanArticle({ body }))[0]
+    expect(issue.id).toBe('writing-patterns')
+    expect(issue.detail).toContain('is not demand alone. It is')
+  })
+
+  it('does not count a contrast in the Stone Truth', () => {
+    const body = [block('Supply is tight.', 'a'), block('Stone Truth: Disclosed is not the same as safe — it is visible.', 'b')]
+    expect(preflightArticle(cleanArticle({ body }))).toEqual([])
+  })
+
+  it('names the end of the warn period, and the period is the one Clive set', () => {
+    expect(WRITING_PATTERN_WARN_UNTIL).toBe('2026-12-28')
+    const body = [block('Read it as a metric, not a loss.')]
+    expect(preflightArticle(cleanArticle({ body }))[0].detail).toContain('2026-12-28')
+  })
+
+  it('never declares the pattern check a blocker', () => {
+    const source = fs.readFileSync(path.join(process.cwd(), 'src/lib/publish-preflight.ts'), 'utf8')
+    const at = source.indexOf("id: 'writing-patterns'")
+    expect(at).toBeGreaterThan(-1)
+    expect(source.slice(at, at + 80)).toContain("severity: 'warning'")
   })
 })
 

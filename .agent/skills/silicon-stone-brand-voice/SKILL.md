@@ -123,7 +123,7 @@ The phrase "**defining it, not defined by it**" is the canonical example of how 
 
 ## Punctuation conventions
 
-- **Em-dash (—)** for intelligence-briefing pauses. Use freely. Three em-dashes per paragraph is fine.
+- **Em-dash (—)** for an occasional intelligence-briefing pause, at most **5 dashes per 1,000 words** across a piece (Clive, 28 November 2026; replaces "three per paragraph"). Keep negation-then-correction sentences ("X, not Y", "not X. It is Y") to 1 per 1,000 words, Stone Truth exempt. The canonical wording is in `.agent/rules/style/house-style.md`.
 - **Periods** between short noun phrases for taxonomy-style headlines (`AI. Policy. Power. Leadership.`). Period creates the rhythm.
 - **No exclamation marks.** Anywhere.
 - **No rhetorical questions** in headlines or subheads.

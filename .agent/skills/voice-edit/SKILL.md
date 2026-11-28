@@ -119,13 +119,25 @@ a generic editor would miss:
 - **UK English** throughout — convert any US spellings.
 - **Present tense** as default for published content.
 - **Smart quotes** everywhere — convert straight quotes (" ') to smart (" ' '').
-- **Em-dashes** space-padded, **maximum three per paragraph** — cut the excess
-  (also an AI tell when overused).
+- **Dashes: at most 5 per 1,000 words** across the whole piece, counting em
+  dashes (space-padded) and spaced en dashes; a range such as 2027–28 does not
+  count (Clive, 28 November 2026; replaces the old three-per-paragraph cap).
+- **Negation then correction: at most 1 per 1,000 words**, in any of the three
+  shapes in [HOUSE-STYLE.md](references/HOUSE-STYLE.md) ("not X. It is Y",
+  "not X — it is Y", "X, not Y"). The Stone Truth line is exempt. Same limits
+  for every format. Fix by changing the sentence shape, and vary the fix;
+  **never remove an accuracy qualifier** ("our reading", "reportedly", a status
+  label) to get under a limit. The site measures both in the publish preflight.
 - **No exclamation marks**; no rhetorical questions in headlines or subheads —
   rewrite as statements.
-- **Preserve structural furniture exactly:** the `# Title` → `**Subject Line:**`
-  → `**Preview Text:**` → `## Article` layout, and the **Stone Truth** callout
-  (slim left-border, italicised) — never flatten or strip it.
+- **Metadata stays out of the body:** title, subject line and preview text live
+  in front matter (`title:`, `subjectLine:`, `previewText:`), never as a
+  `# Title`, `Subject Line:`, `Preview Text:` or `## Article` heading in the
+  body. If the draft has them in the body, move them to front matter. The
+  publish check blocks any left in the body.
+- **Links** carry readable words, never a raw URL slug as link text.
+- **Preserve the Stone Truth callout** (slim left-border, italicised), last in
+  every format (ruling 6, 24 November 2026) — never flatten or strip it.
 - **First names** after first introduction in profile content.
 - **Operational verbs** — where a passage gestures vaguely at value, rewrite it
   around one of the house verbs (`catalogue`, `trace`, `map`, `stress-test`,

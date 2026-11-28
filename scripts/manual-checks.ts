@@ -194,20 +194,32 @@ check('auto fact-check covers exactly the documented formats', () => {
   manualStates('only for **Signal** and **Deep Dive**', 'which formats auto fact-check')
 })
 
-check('the publish preflight still has exactly one blocker', () => {
+check('the publish preflight has exactly two blockers, and the pattern score only warns', () => {
   const preflight = source('src/lib/publish-preflight.ts')
   const blockers = [...preflight.matchAll(/severity: 'blocker'/g)]
   assert.equal(
     blockers.length,
-    1,
-    `publish-preflight declares ${blockers.length} blockers; the manual states there is exactly one ` +
-      `(an unresolved [AUTHOR: …] placeholder). If a second is correct, the manual's §7c and §9 must change.`,
+    2,
+    `publish-preflight declares ${blockers.length} blockers; the manual states there are exactly two ` +
+      `(an unresolved [AUTHOR: …] placeholder, and drafting scaffolding). If that changed, the manual's §7c and §9 must change.`,
   )
   assert.match(preflight, /id: 'author-placeholders'/, 'the placeholder check id moved')
+  assert.match(preflight, /id: 'drafting-scaffolding'/, 'the scaffolding check id moved')
   manualStates(
-    '**Exactly one thing blocks publication: an unresolved placeholder.**',
-    'that placeholders are the only blocker',
+    '**Exactly two things block publication: an unresolved placeholder, and drafting\nscaffolding left in the body.**',
+    'that placeholders and scaffolding are the only blockers',
   )
+  const warnUntil = extract(
+    'src/lib/publish-preflight.ts',
+    /WRITING_PATTERN_WARN_UNTIL = '(\d{4}-\d{2}-\d{2})'/,
+    'the writing-pattern warn-until date',
+  )
+  assert.equal(warnUntil, '2026-12-28', 'the warn period moved; the manual §7c says 28 December 2026')
+  manualStates('warn and never block, until 28 December 2026', 'the writing-pattern warn period')
+  const dashes = extract('src/lib/writing-patterns.ts', /dashesPer1000: (\d+)/, 'the dash limit')
+  const contrasts = extract('src/lib/writing-patterns.ts', /contrastsPer1000: (\d+)/, 'the contrast limit')
+  manualStates(`at most ${dashes} dashes per 1,000 words`, 'the dash limit')
+  manualStates(`at most ${contrasts}\nnegation-then-correction sentence per 1,000 words`, 'the contrast limit')
 })
 
 check('an untiered article is listed, and the preflight warns about it', () => {

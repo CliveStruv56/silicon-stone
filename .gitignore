@@ -45,7 +45,14 @@ next-env.d.ts
 .auto-claude/
 
 # Claude Code local state (settings, plans, memory, transcripts)
-.claude/
+.claude/*
+# ...except the one project skill Claude Code should load from this repo. It is
+# a tracked SYMLINK to .agent/skills/voice-edit, never a copy: an untracked copy
+# here went stale for months and enforced different rules from the prompts.
+# src/lib/voice-edit-skill-link.test.ts holds the line.
+!.claude/skills/
+.claude/skills/*
+!.claude/skills/voice-edit
 
 # Playwright MCP logs
 .playwright-mcp/
