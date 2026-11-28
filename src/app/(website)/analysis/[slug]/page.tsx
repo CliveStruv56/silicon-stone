@@ -49,6 +49,8 @@ import {
   type SeriesRef,
 } from '@/lib/series'
 import { absoluteUrl } from '@/lib/site'
+import { latestIso, usableCorrections } from '@/lib/corrections'
+import { CorrectionNote, CorrectionHistory } from '@/components/article/Corrections'
 import { getSectorReports } from '@/lib/sector-reports-server'
 import { reportForArticle, sectorReportPath } from '@/lib/sector-reports'
 import { SectorReportPromotion } from '@/components/products/SectorReportPromotion'
@@ -116,7 +118,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       type: 'article',
       url: canonicalPath,
       publishedTime: article.publishedAt || undefined,
-      modifiedTime: article._updatedAt || article.publishedAt || undefined,
+      modifiedTime:
+        latestIso(
+          article._updatedAt,
+          article.publishedAt,
+          ...usableCorrections(article.corrections).map((c) => c.date),
+        ) || undefined,
       ...(tags && tags.length ? { tags } : {}),
     },
     twitter: {
@@ -383,6 +390,8 @@ export default async function ArticlePage({ params }: Props) {
     ],
   }
 
+  const corrections = usableCorrections(article.corrections)
+
   const schemaInput = {
     title: article.title,
     slug: article.slug,
@@ -404,6 +413,7 @@ export default async function ArticlePage({ params }: Props) {
         }
       : null,
     categories: article.categories,
+    corrections,
     citations: article.citations,
     series: series ? { title: series.title, slug: series.slug } : null,
   }
@@ -501,6 +511,8 @@ export default async function ArticlePage({ params }: Props) {
           <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-text-primary leading-tight mb-6">
             {article.title}
           </h1>
+
+          {corrections[0] && <CorrectionNote correction={corrections[0]} />}
 
           {/* Byline — author + dates on every article (E-E-A-T). The PulseHeader
               already shows the published date + reading time for intelligence
@@ -648,6 +660,10 @@ export default async function ArticlePage({ params }: Props) {
               className="mb-8"
             />
           )}
+
+          {/* Earlier corrections. The latest sits under the headline; this is the
+              rest of the trail, kept beside the audit trail it belongs with. */}
+          <CorrectionHistory corrections={corrections.slice(1)} className="mb-8" />
 
           {/* What to do next - longer tiers only; keep a Pulse within its scan-time promise */}
           {article.intelligenceTier !== 'pulse' && article.actionableInsights && article.actionableInsights.length > 0 && (

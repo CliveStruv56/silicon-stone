@@ -902,6 +902,25 @@ In practice the blocker is always an unresolved `[AUTHOR: …]` placeholder. Go 
 Voice Edit Notes, work through the "⚠ Author specifics needed" list, replace each
 with the real figure, name, date or observation, and publish again.
 
+### Adding a correction to a published article
+
+When a published fact turns out to be wrong, record the correction on the
+article rather than silently editing the text.
+
+1. Open the published article in Studio, **Content** tab, and find **Corrections**.
+2. **Add item.** Set the **Date of correction** (it defaults to now), write the
+   **Correction note** (one or two plain sentences: what was wrong and what it now
+   says; required) and, if you like, a short **What changed** line.
+3. Fix the body text itself, then publish.
+
+What happens on the site: the newest note shows in italics under the headline with
+its date; older notes appear in a **Correction history** list beside the
+Methodology Audit; the article is listed on **/corrections** (Corrections &
+Standards, linked from the footer next to Methodology); and the article's
+structured data gains a `correction` entry per note, with `dateModified` moved to
+the latest correction. Never delete an entry: the history is the point. The
+article needs no separate **Updated At** value for this.
+
 ---
 
 ## 10. After publishing

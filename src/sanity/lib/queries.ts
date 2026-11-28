@@ -85,6 +85,7 @@ export const ARTICLE_QUERY = defineQuery(`
     excerpt,
     publishedAt,
     updatedAt,
+    corrections[]{ _key, date, note, summary },
     contentType,
     intelligenceTier,
     impactScore,
@@ -720,5 +721,17 @@ export const BRIEFINGS_QUERY = defineQuery(`
       title,
       "slug": slug.current
     }
+  }
+`)
+
+// /corrections — every published article that carries at least one correction.
+// Published documents only, so a draft's unpublished correction never shows.
+export const CORRECTED_ARTICLES_QUERY = defineQuery(`
+  *[_type == "article" && defined(slug.current) && !(_id in path("drafts.**"))
+    && count(corrections) > 0] {
+    _id,
+    title,
+    "slug": slug.current,
+    corrections[]{ _key, date, note, summary }
   }
 `)

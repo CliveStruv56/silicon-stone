@@ -25,6 +25,7 @@ type LlmsArticle = { title: string; slug: string; excerpt?: string | null }
 const CORE_PAGES: Array<{ title: string; path: string; note: string }> = [
   { title: 'About', path: '/about', note: 'Mission, ownership and the Forensic Technopolitics method.' },
   { title: 'Methodology', path: '/methodology', note: 'How Silicon & Stone produces calibrated, decision-grade analysis.' },
+  { title: 'Corrections & Standards', path: '/corrections', note: 'Every published correction to an article, newest first.' },
   { title: 'Intelligence', path: '/intelligence', note: 'The full archive of published intelligence — filter by topic, tier (Pulse, Briefing, Audit) and role.' },
   // The one surface that carries reading ORDER rather than facets, which is
   // exactly what a citing engine cannot infer from the archive on its own.
