@@ -118,7 +118,10 @@ function Row({ row }: { row: CrosswalkRow }) {
           <span className="font-mono text-sm text-text-primary">
             NIST AI RMF 1.0
             {row.nist.refs.length > 0 ? (
-              <span className="text-text-muted"> · {row.nist.refs.join(', ')}</span>
+              <span className="text-text-muted">
+                {row.nist.fit === 'none' ? ' · nearest: ' : ' · '}
+                {row.nist.refs.join(', ')}
+              </span>
             ) : (
               <span className="text-text-muted"> · no matching outcome</span>
             )}
@@ -174,7 +177,7 @@ export default function Iso42001CrosswalkPage() {
 
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <Badge variant="outline" className="border-border-subtle text-text-muted font-mono text-xs">
-              Rule pack {manifest.version}
+              ISO/IEC 42001 · rule pack {manifest.version}
             </Badge>
             <Badge variant="outline" className={`font-mono text-xs ${FIT_STYLES.strong}`}>
               {count('strong')} strong
@@ -217,27 +220,6 @@ export default function Iso42001CrosswalkPage() {
             ]}
           />
 
-          <div className="mt-8 rounded-lg border border-border-subtle bg-surface-elevated p-5">
-            <h2 className="text-base font-semibold text-text-primary">The NIST AI RMF column</h2>
-            <p className="mt-1 text-xs text-text-muted">{NIST_COLUMN.label}</p>
-            <p className="mt-2 text-sm leading-relaxed text-text-primary">
-              {NIST_COLUMN.versionLine} {NIST_COLUMN.profileLine} Checked {displayDate(NIST_COLUMN.checkedAt)}.
-            </p>
-            <p className="mt-2 text-sm leading-relaxed text-text-primary">
-              NIST describes the framework as voluntary and law- and regulation-agnostic. A presumption of
-              conformity comes from harmonised standards (Article 40), common specifications (Article 41) or
-              Article 42, and on our reading the AI RMF is none of these.
-            </p>
-            <p className="mt-2 text-sm leading-relaxed text-text-primary">
-              Rated on NIST AI 100-1, the NIST column comes out at {nistCount('strong')} strong,{' '}
-              {nistCount('partial')} partial and {nistCount('none')} with no counterpart. Strong means a named AI RMF
-              outcome does the core act of the Act’s requirement and what remains is EU-specific detail. Partial
-              means NIST does part of it, or does it for a different audience or purpose. No counterpart means no
-              NIST outcome does it. The 42001 ratings were not made under this method, so the two sets of counts are
-              not a like-for-like comparison.
-            </p>
-          </div>
-
           <div className="mt-8 rounded-lg border border-silicon-amber/40 bg-silicon-amber/5 p-5">
             <h2 className="text-base font-semibold text-text-primary">ISO/IEC 42001 certification is not a presumption of conformity</h2>
             <p className="mt-2 text-sm leading-relaxed text-text-primary">
@@ -254,12 +236,37 @@ export default function Iso42001CrosswalkPage() {
                   <a href={standard.sourceUrl} className="text-silicon-amber-strong hover:underline" rel="noreferrer">
                     {standard.sourceLabel}
                   </a>
-                  <span className="text-text-muted"> · checked {standard.checkedAt}</span>
+                  <span className="text-text-muted"> · checked {displayDate(standard.checkedAt)}</span>
                 </li>
               ))}
             </ul>
             <p className="mt-3 text-xs text-text-muted">
               This list is kept by hand and dated; it is not checked against the quoted statute text.
+            </p>
+          </div>
+
+          <div className="mt-8 rounded-lg border border-border-subtle bg-surface-elevated p-5">
+            <h2 className="text-base font-semibold text-text-primary">How the NIST AI RMF maps to the AI Act</h2>
+            <p className="mt-1 text-xs text-text-muted">{NIST_COLUMN.label}</p>
+            <p className="mt-2 text-sm leading-relaxed text-text-primary">
+              {NIST_COLUMN.versionLine} {NIST_COLUMN.profileLine} Checked {displayDate(NIST_COLUMN.checkedAt)}.
+            </p>
+            <p className="mt-2 text-sm leading-relaxed text-text-primary">{NIST_COLUMN.functionsLine}</p>
+            <p className="mt-2 text-sm leading-relaxed text-text-primary">
+              NIST describes the framework as voluntary and says it is meant to support organisations operating
+              under the domestic and international laws that apply to them, not to be one of those laws. A
+              presumption of conformity comes only from harmonised standards whose references are published in the
+              Official Journal (Article 40), Commission common specifications (Article 41), or the narrower routes
+              in Article 42 (for training data that reflects the system’s intended setting, and for cybersecurity),
+              each only for the requirements it covers. On our reading, the AI RMF is none of these.
+            </p>
+            <p className="mt-2 text-sm leading-relaxed text-text-primary">
+              Rated on the framework document itself (NIST AI 100-1, the AI RMF 1.0 text), the NIST ratings come out
+              at {nistCount('strong')} strong, {nistCount('partial')} partial and {nistCount('none')} with no
+              counterpart. Strong means a specific AI RMF outcome does what the quoted Act text requires (its core
+              act), and what remains is EU-specific detail. Partial means NIST does part of it, or does it for a
+              different audience or purpose. No counterpart means no NIST outcome does it. The 42001 ratings were not
+              made under this method, so the two sets of counts are not a like-for-like comparison.
             </p>
           </div>
 

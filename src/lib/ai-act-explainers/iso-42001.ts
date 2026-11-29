@@ -62,8 +62,8 @@ export interface CrosswalkRow {
   /** What the AI Act asks for beyond it. */
   adds: string
   /**
-   * The NIST AI RMF 1.0 column. An S&S reading, not a NIST mapping (NIST has
-   * published no AI Act mapping). `refs` are subcategory or category numbers,
+   * The NIST AI RMF 1.0 column. Silicon & Stone’s reading, not a NIST mapping (NIST has
+   * has no mapping to the adopted AI Act on its crosswalk list). `refs` are subcategory or category numbers,
    * plus any AI 600-1 action cited; empty where no NIST outcome corresponds.
    * `fit` is rated on AI 100-1 only, by the method in pack row C38.
    */
@@ -79,15 +79,18 @@ export interface CrosswalkRow {
 
 /**
  * Column-level facts for the NIST AI RMF column. Pack rows: C5 (label: NIST has
- * published no AI Act mapping), C39 (version and date), C40 (revision in
+ * no AI Act mapping on its crosswalk list), C39 (version and date), C40 (revision in
  * progress), C43 (AI 600-1 dated July 2024), C38 (rating method).
  * `checkedAt` is the one date the page derives its "checked" line from.
  */
 export const NIST_COLUMN = {
-  label: 'S&S reading; NIST has not published an AI Act mapping',
+  label: 'Silicon & Stone’s reading. NIST’s crosswalk list has no mapping to the adopted AI Act.',
   checkedAt: '2026-11-29',
-  versionLine: 'Maps NIST AI RMF 1.0 (January 2023). NIST says a revised version is in progress.',
-  profileLine: 'NIST AI 600-1, the Generative AI Profile, is cited as published in July 2024.',
+  versionLine:
+    'The NIST ratings on this page use version 1.0 of the AI Risk Management Framework (AI RMF), which the US National Institute of Standards and Technology (NIST) published in January 2023. NIST says a revised version is in progress.',
+  profileLine: 'NIST published AI 600-1, the Generative AI Profile, in July 2024.',
+  functionsLine:
+    'GOVERN, MAP, MEASURE and MANAGE are the framework’s four functions. A reference such as MAP 3.5 is one of its numbered subcategories (MAP 3 is a category), and one starting AI 600-1 is a suggested action from NIST’s Generative AI Profile.',
 } as const
 
 const HIGH_RISK = [ANNEX_III_APPLIES, ANNEX_I_APPLIES]
@@ -116,7 +119,7 @@ export const ISO_42001_CROSSWALK: CrosswalkRow[] = [
       reuse:
         'GOVERN 1 (1.1 to 1.7) gives policies and procedures for AI risk management, and GOVERN 1.1 covers understanding legal and regulatory requirements.',
       adds:
-        'NIST has no quality management system structure, no regulatory-compliance strategy for conformity assessment or modifications, and nothing on communication with authorities or notified bodies. The harmonised route is EN 18286:2026.',
+        'NIST has no quality management system structure, no regulatory-compliance strategy for conformity assessment or modifications, and nothing on communication with authorities or notified bodies. The harmonised standard for quality management systems is EN 18286:2026.',
       fit: 'partial',
     },
   },
@@ -166,9 +169,9 @@ export const ISO_42001_CROSSWALK: CrosswalkRow[] = [
     nist: {
       refs: ['MAP 1 to 5', 'MEASURE 1 to 3', 'MANAGE 1'],
       reuse:
-        'MAP 1 to 5 (context, categorisation, impacts), MEASURE 1 to 3 (testing, tracking over time) and MANAGE 1 (prioritise, respond, document residual risk) are per system and last the whole lifecycle, and NIST names harm to individuals and society. In our reading, NIST is closer to Article 9 than 42001 is on this point.',
+        'MAP 1 to 5 (context, categorisation, impacts), MEASURE 1 to 3 (testing, tracking over time) and MANAGE 1 (prioritise, respond, document residual risk) are per system and last the whole lifecycle. NIST names harm to individuals and society. On our reading, NIST is closer to Article 9 than 42001 is on this point.',
       adds:
-        'Risk tolerance is the organisation’s own (MAP 1.5), whereas Article 9(5) requires the residual risk of each hazard and the overall residual risk to be judged acceptable, with risks eliminated or reduced through design and development first, as far as technically feasible. AI 100-1 never mentions children, minors or people under 18, against Article 9’s attention to under-18s and vulnerable groups.',
+        'Risk tolerance is the organisation’s own (MAP 1.5). Article 9(5) requires the residual risk of each hazard and the overall residual risk to be judged acceptable, with risks eliminated or reduced through design and development first, as far as technically feasible. AI 100-1 never mentions children, minors or people under 18, against Article 9’s attention to under-18s and vulnerable groups.',
       fit: 'strong',
     },
   },
@@ -194,7 +197,7 @@ export const ISO_42001_CROSSWALK: CrosswalkRow[] = [
       reuse:
         'MAP 5.1 covers the likelihood and magnitude of each impact, MAP 5.2 engagement with affected parties, and GOVERN 4.2 documenting and communicating impacts.',
       adds:
-        'NIST prescribes no content, has no “before first use” timing and no notification of results to the market surveillance authority, and its frame for harms is NIST’s own, not the EU Charter of Fundamental Rights.',
+        'NIST prescribes no content, has no “before first use” timing and no notification of results to the market surveillance authority, and it frames harms in NIST’s own terms rather than through the EU Charter of Fundamental Rights.',
       fit: 'partial',
     },
   },
@@ -297,7 +300,7 @@ export const ISO_42001_CROSSWALK: CrosswalkRow[] = [
       reuse:
         'MAP 2.2 documents knowledge limits and how output may be used and overseen by humans. MEASURE 2.9 explains the model and interprets output in context to inform responsible use. MANAGE 1.4 documents residual risk to downstream acquirers.',
       adds:
-        'Article 13 lists the content of instructions for use (accuracy levels and metrics, known risks, oversight measures, expected lifetime); NIST prescribes none of it.',
+        'Article 13 lists the content of instructions for use (accuracy levels and metrics, known risks, oversight measures, expected lifetime). NIST prescribes none of it.',
       fit: 'strong',
     },
   },
@@ -402,7 +405,7 @@ export const ISO_42001_CROSSWALK: CrosswalkRow[] = [
       reuse:
         'MANAGE 4.3 communicates incidents to relevant AI actors, including affected communities. GOVERN 4.3 enables incident identification.',
       adds:
-        'NIST has no report to market surveillance authorities and no deadlines (at most 15 days; 2 days for a widespread infringement or a serious incident under Article 3, point (49)(b); 10 days for a death). AI 600-1 MG-4.3-003 suggests reporting generative AI incidents “in compliance with legal and regulatory requirements” but its examples are US regimes only (HIPAA breach reporting, NHTSA crash reporting).',
+        'NIST has no report to market surveillance authorities and no reporting deadlines. The Act sets them: at most 15 days, 2 days for a widespread infringement or a serious incident under Article 3, point (49)(b), and 10 days for a death. AI 600-1 MG-4.3-003 suggests reporting generative AI incidents “in compliance with legal and regulatory requirements”. Its examples are US regimes only (Health Insurance Portability and Accountability Act breach reporting, National Highway Traffic Safety Administration autonomous vehicle crash reporting).',
       fit: 'partial',
     },
   },
@@ -426,7 +429,7 @@ export const ISO_42001_CROSSWALK: CrosswalkRow[] = [
     nist: {
       refs: ['GOVERN 6.1', 'GOVERN 6.2', 'MANAGE 3.1', 'MANAGE 3.2', 'AI 600-1 GV-6.1-004'],
       reuse:
-        'GOVERN 6.1 and 6.2 and MANAGE 3.1 and 3.2 cover third-party and pre-trained model risk. AI 600-1 GV-6.1-004 suggests contracts and service level agreements for generative AI systems; we note it as reuse but do not count it in the rating.',
+        'GOVERN 6.1 and 6.2 and MANAGE 3.1 and 3.2 cover third-party and pre-trained model risk. AI 600-1 GV-6.1-004 suggests contracts and service level agreements for generative AI systems. It applies to generative AI only, so we note it but do not count it in the rating.',
       adds:
         'The Act requires a written agreement securing the information, capabilities and technical access the provider needs for its own obligations. No AI 100-1 outcome specifies, by agreement, the information and access a provider needs.',
       fit: 'none',
@@ -452,7 +455,7 @@ export const ISO_42001_CROSSWALK: CrosswalkRow[] = [
     nist: {
       refs: ['MAP 3.4', 'MEASURE 2.4', 'GOVERN 3.2', 'MANAGE 4.3', 'MANAGE 4.1', 'MEASURE 3.3'],
       reuse:
-        'NIST is written for all AI actors, not deployers as such. MAP 3.4 (operator proficiency) and MEASURE 2.4 (production monitoring) are the nearest.',
+        'NIST is written for all AI actors rather than deployers as such. MAP 3.4 (operator proficiency) and MEASURE 2.4 (production monitoring) are the nearest.',
       adds:
         'NIST names nothing like keeping logs for at least six months or informing workers before use at work. It covers competent oversight staff (MAP 3.4, GOVERN 3.2) and informing the provider (MANAGE 4.3 on incidents and errors; MANAGE 4.1 and MEASURE 3.3 on feedback from users) only in general terms.',
       fit: 'partial',
@@ -480,7 +483,7 @@ export const ISO_42001_CROSSWALK: CrosswalkRow[] = [
       reuse:
         'GOVERN 2.2 gives AI risk management training for personnel and partners.',
       adds:
-        'Article 4 (as replaced by the Omnibus) asks for measures to support AI literacy of people dealing with AI on the organisation’s behalf, taking into account the people it is used on. NIST’s training is scoped to risk-management duties.',
+        'Article 4, as replaced by the Digital Omnibus on AI (Regulation (EU) 2026/1744, an amending law already in force), asks for measures to support AI literacy of people dealing with AI on the organisation’s behalf, taking into account the people it is used on. NIST’s training is scoped to risk-management duties.',
       fit: 'strong',
     },
   },
@@ -504,7 +507,7 @@ export const ISO_42001_CROSSWALK: CrosswalkRow[] = [
     nist: {
       refs: ['MAP 2.1'],
       reuse:
-        'A trap for readers: NIST’s MAP 2 is titled “Categorization of the AI system”, but MAP 2.1 categorises by task and method (classifiers, generative models, recommenders), not by legal risk class.',
+        'Watch the title: NIST’s MAP 2 is titled “Categorization of the AI system”, but MAP 2.1 categorises by task and method (classifiers, generative models, recommenders) and does not categorise by legal risk class.',
       adds:
         'NIST has no Annex I or Annex III routes and no documented not-high-risk conclusion.',
       fit: 'none',
@@ -530,9 +533,9 @@ export const ISO_42001_CROSSWALK: CrosswalkRow[] = [
     nist: {
       refs: [],
       reuse:
-        'No NIST outcome corresponds. The AI RMF is a set of outcomes, not a procedure: NIST says actions do not constitute a checklist, nor are they necessarily an ordered set of steps.',
+        'No NIST outcome corresponds. The AI RMF sets out outcomes rather than a procedure: NIST says actions do not constitute a checklist, nor are they necessarily an ordered set of steps.',
       adds:
-        'NIST has no declaration of conformity or CE marking. Third-party “NIST assessments” are private attestations, not Annex VI or VII procedures.',
+        'NIST has no declaration of conformity or CE marking. Third-party “NIST assessments” are private attestations. They are not the Annex VI or Annex VII conformity assessment procedures.',
       fit: 'none',
     },
   },
@@ -582,7 +585,7 @@ export const ISO_42001_CROSSWALK: CrosswalkRow[] = [
       reuse:
         'NIST names no prohibited uses. Its nearest text (AI 100-1 section 1.2.3) says development and deployment should cease where risk is unacceptable, but the organisation sets that threshold (MANAGE 1.1 go/no-go).',
       adds:
-        'The Act sets the list; NIST leaves the threshold to the organisation.',
+        'The Act sets the list. NIST leaves the threshold to the organisation.',
       fit: 'none',
     },
   },
@@ -606,7 +609,7 @@ export const ISO_42001_CROSSWALK: CrosswalkRow[] = [
     nist: {
       refs: ['AI 600-1 GV-4.3-001'],
       reuse:
-        'AI 100-1 treats transparency as a trustworthiness characteristic, including for people unaware they are interacting with a system, but has no disclosure duty. AI 600-1 adds content-provenance actions (watermarking, metadata) for generative AI; we note them as reuse but do not count them in the rating.',
+        'AI 100-1 treats transparency as a trustworthiness characteristic, including for people unaware they are interacting with a system, but has no disclosure duty. AI 600-1 adds content-provenance actions (watermarking, metadata) for generative AI. These apply to generative AI only, so we note them but do not count them in the rating.',
       adds:
         'NIST has no duty to tell people they are dealing with an AI, no machine-readable marking requirement and no deep-fake labelling.',
       fit: 'none',

@@ -158,18 +158,20 @@ describe('explainer content', () => {
     }
   })
 
-  it('NIST column copy never claims a presumption, and labels itself an S&S reading', () => {
+  it('NIST column copy never claims a presumption, and labels itself as Silicon & Stone’s reading', () => {
     for (const row of ISO_42001_CROSSWALK) {
       for (const text of [row.nist.reuse, row.nist.adds]) {
         expect(text, row.id).not.toMatch(/NIST[^.]*\b(?:satisf|presum|guarantee|ensures? compliance)/i)
       }
     }
-    expect(NIST_COLUMN.label).toBe('S&S reading; NIST has not published an AI Act mapping')
+    expect(NIST_COLUMN.label).toBe(
+      'Silicon & Stone’s reading. NIST’s crosswalk list has no mapping to the adopted AI Act.',
+    )
     expect(NIST_COLUMN.versionLine).toBe(
-      'Maps NIST AI RMF 1.0 (January 2023). NIST says a revised version is in progress.',
+      'The NIST ratings on this page use version 1.0 of the AI Risk Management Framework (AI RMF), which the US National Institute of Standards and Technology (NIST) published in January 2023. NIST says a revised version is in progress.',
     )
     expect(NIST_COLUMN.checkedAt).toMatch(/^\d{4}-\d{2}-\d{2}$/)
-    expect(NIST_COLUMN.profileLine).toContain('July 2024')
+    expect(NIST_COLUMN.profileLine).toBe('NIST published AI 600-1, the Generative AI Profile, in July 2024.')
   })
 
   it('gap rows quote ISO nothing, and mapped rows name an ISO element', () => {
