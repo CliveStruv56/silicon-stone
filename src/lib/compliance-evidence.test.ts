@@ -36,8 +36,18 @@ describe('evidence line', () => {
     const line = evidenceLine()
     expect(line.compliance.join(' ')).not.toMatch(/42001|NIST/)
     expect(line.governance.join(' ')).toMatch(/42001/)
-    expect(line.governance.join(' ')).toMatch(/NIST/)
-    expect(line.governance.join(' ')).toMatch(/not AI Act compliance evidence/)
+    expect(line.governance.join(' ')).toMatch(/NIST AI Risk Management Framework/)
+    expect(line.governance.join(' ')).not.toMatch(/internal policies|NIST AI RMF/)
+    expect(line.governance.join(' ')).toMatch(/is AI Act compliance evidence/)
+    expect(line.governance.join(' ')).toMatch(/common specification/)
+  })
+
+  it('labels each compliance item by role and covers every high-risk role', () => {
+    const text = evidenceLine().compliance
+    for (const role of ['provider', 'deployer', 'import or distribute']) {
+      expect(text.some((item) => item.startsWith(`If you are the ${role}`) || item.startsWith(`If you ${role}`))).toBe(true)
+    }
+    expect(evidenceLine().intro).toContain('can show')
   })
 
   it('names the cited standards from HARMONISED_STANDARDS, not from text of its own', () => {

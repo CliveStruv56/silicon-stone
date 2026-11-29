@@ -48,25 +48,33 @@ export function harmonisedStandardTrigger(): string {
 export function evidenceLine(): EvidenceLine {
   return {
     heading: 'Compliance evidence and governance evidence',
-    intro: 'Keep the two kinds of evidence apart in your record. Only the first kind shows the Regulation is met.',
+    intro: 'Keep the two kinds of evidence apart in your record. Only compliance evidence can show you meet the Regulation.',
     complianceHeading: 'Compliance evidence',
     compliance: [
       // Article 16(f).
-      'The relevant conformity assessment procedure, done before the system is placed on the market or put into service.',
+      'If you are the provider: the relevant conformity assessment procedure, done before the system is placed on the market or put into service.',
       // Article 11(1).
-      'Technical documentation, drawn up before the system is placed on the market or put into service and kept up to date.',
+      'If you are the provider: technical documentation, drawn up before the system is placed on the market or put into service and kept up to date.',
       // Article 16(g).
-      'The EU declaration of conformity.',
-      // Article 40(1) and HARMONISED_STANDARDS.
-      `A harmonised standard whose reference is published in the Official Journal gives a presumption of conformity, but only for the requirements that standard covers. So far that is ${HARMONISED_STANDARDS.map(
+      'If you are the provider: the EU declaration of conformity.',
+      // Article 26(1), (2), (6).
+      'If you are the deployer: records that you meet your own duties, such as using the system in line with the provider’s instructions for use, assigning human oversight to people with the necessary competence, training and authority, and keeping the logs under your control.',
+      // Article 23(1)(c) and Article 24(1).
+      'If you import or distribute the system: your checks, before it goes on the market, that it bears the CE marking and comes with the EU declaration of conformity and instructions for use.',
+      // Article 40(1), Article 41(3) and HARMONISED_STANDARDS. "none has been adopted" is a
+      // dated absence claim (fact-check 2026-11-29, EUR-Lex search for common specifications):
+      // re-check it whenever HARMONISED_STANDARDS `checkedAt` moves.
+      `Conformity with a harmonised standard whose reference is published in the Official Journal gives a presumption of conformity, but only to the extent the standard covers the requirements. Common specifications adopted by the Commission would work the same way; none has been adopted. So far one standard is cited: ${HARMONISED_STANDARDS.map(
         (standard) => `${standard.reference}, which covers ${standard.covers}`
       ).join('; ')}.`,
     ],
     governanceHeading: 'Governance evidence',
     governance: [
-      // Sources: the house framing (context pack) and the absence of 42001 or NIST from HARMONISED_STANDARDS.
-      'An ISO/IEC 42001 certificate, alignment with the NIST AI RMF and your internal policies show how you manage AI.',
-      'They are not AI Act compliance evidence. Neither is a harmonised standard cited in the Official Journal, so neither gives a presumption of conformity.',
+      // Sources: the house framing (context pack). "Internal policies" is deliberately absent:
+      // Article 17(1) makes written policies part of a provider's quality management system.
+      'An ISO/IEC 42001 certificate and alignment with the NIST AI Risk Management Framework show how you manage AI.',
+      // Neither is in HARMONISED_STANDARDS, and neither is a common specification (Article 41).
+      'Neither an ISO/IEC 42001 certificate nor NIST AI Risk Management Framework alignment is AI Act compliance evidence. Neither is a harmonised standard cited in the Official Journal or a common specification, and neither gives a presumption of conformity.',
     ],
   }
 }
