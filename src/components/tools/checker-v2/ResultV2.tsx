@@ -6,6 +6,8 @@ import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { FindingCard } from './FindingCard'
 import { GdprOverlayCard } from './GdprOverlayCard'
+import { EvidenceLineCard } from '../EvidenceLineCard'
+import { showsEvidenceLine } from '@/lib/compliance-evidence'
 import type { ComplianceResultV2 } from '@/lib/compliance-v2/types'
 import {
   APPLICABILITY_LABEL,
@@ -136,6 +138,8 @@ export function ResultV2({ result }: { result: ComplianceResultV2 }) {
           </Card>
         )
       )}
+
+      {showsEvidenceLine(result.classification) && <EvidenceLineCard />}
 
       {result.materialUnknowns.length > 0 && (
         <Card className="bg-stone-charcoal border-border-subtle">

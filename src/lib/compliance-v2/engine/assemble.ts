@@ -7,6 +7,7 @@ import { evaluateOrganisationSize } from './organisation-size'
 import { classify } from './classify'
 import { buildLegalFindings, buildReadinessFindings } from './findings'
 import { evaluateGdprAiOverlay } from './gdpr-ai'
+import { harmonisedStandardTrigger, showsEvidenceLine } from '@/lib/compliance-evidence'
 
 /**
  * The whole assessment (§9.1), assembled from deterministic inputs only.
@@ -73,7 +74,9 @@ export function evaluateAssessmentV2(
      */
     gdprOverlay: evaluateGdprAiOverlay(answers),
     materialUnknowns: materialUnknowns(answers),
-    reviewTriggers: REVIEW_TRIGGERS,
+    reviewTriggers: showsEvidenceLine(classification.classification)
+      ? [...REVIEW_TRIGGERS, harmonisedStandardTrigger()]
+      : REVIEW_TRIGGERS,
     disclaimer: DISCLAIMER,
   }
 }

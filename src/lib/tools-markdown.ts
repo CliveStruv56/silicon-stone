@@ -8,6 +8,7 @@ import { nowMoment, timelineStatusOn } from './ai-act-dates'
 import { RULE_PACK } from './rulepack'
 import { ACTION_KIND_LABEL, groupObligations } from './ai-act-obligations'
 import type { ResultItem, ResultVendorQuestion } from './ai-act-rules'
+import { evidenceLineMarkdown } from './compliance-evidence'
 import { absoluteUrl } from './site'
 import { MODULES } from './offering'
 import type { Policy, IndustryImpact } from '@/types/policy'
@@ -137,7 +138,7 @@ ${obligationSections(result.actions)}
 ## Questions to put to your vendor
 ${vendorQuestionLines(result.vendorQuestions)}
 
-## Adjacent GDPR and vendor-risk signals
+${evidenceLineMarkdown(result.classification)}## Adjacent GDPR and vendor-risk signals
 ${bullets(result.adjacentRisks, 'No adjacent risks flagged by these answers.')}
 
 ## Ongoing review triggers

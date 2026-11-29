@@ -7,6 +7,7 @@ import {
 } from './ai-act-rules'
 import { nowMoment, phaseOn } from './ai-act-dates'
 import { RULE_PACK } from './rulepack'
+import { harmonisedStandardTrigger, showsEvidenceLine } from './compliance-evidence'
 
 export type AssessmentValue = string | string[]
 
@@ -438,7 +439,9 @@ export function evaluateAssessment(answers: AssessmentAnswers, asOf?: string): A
     actions: ruleEvaluation.actions,
     vendorQuestions: ruleEvaluation.vendorQuestions,
     adjacentRisks: ruleEvaluation.adjacentRisks,
-    reviewTriggers: ruleEvaluation.reviewTriggers,
+    reviewTriggers: showsEvidenceLine(ruleEvaluation.classification)
+      ? [...ruleEvaluation.reviewTriggers, harmonisedStandardTrigger()]
+      : ruleEvaluation.reviewTriggers,
     reportSections: ruleEvaluation.reportSections,
     sourceReferences: ruleEvaluation.sourceReferences,
     firedRules: ruleEvaluation.firedRules,
