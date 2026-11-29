@@ -8,6 +8,7 @@ import { FollowOnOffering } from '@/components/advisory/FollowOnOffering'
 import {
   FIT_LABELS,
   ISO_42001_CROSSWALK,
+  NIST_COLUMN,
   type CrosswalkFit,
   type CrosswalkRow,
 } from '@/lib/ai-act-explainers/iso-42001'
@@ -67,6 +68,16 @@ function appliesLine(row: CrosswalkRow): string {
     .join(' · ')
 }
 
+/** "2026-11-29" to "29 November 2026". The page's one NIST check date comes from NIST_COLUMN. */
+function displayDate(iso: string): string {
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
+}
+
 function rolesLine(row: CrosswalkRow): string {
   return row.roles.map((role) => (role === 'provider' ? 'Providers' : 'Deployers')).join(' and ')
 }
@@ -102,6 +113,33 @@ function Row({ row }: { row: CrosswalkRow }) {
         </div>
       </div>
 
+      <div className="mt-4 rounded-md border border-border-subtle bg-background/60 p-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-mono text-sm text-text-primary">
+            NIST AI RMF 1.0
+            {row.nist.refs.length > 0 ? (
+              <span className="text-text-muted"> · {row.nist.refs.join(', ')}</span>
+            ) : (
+              <span className="text-text-muted"> · no matching outcome</span>
+            )}
+          </span>
+          <Badge variant="outline" className={`font-mono text-[11px] ${FIT_STYLES[row.nist.fit]}`}>
+            {FIT_LABELS[row.nist.fit]}
+          </Badge>
+        </div>
+        <p className="mt-1 text-xs text-text-muted">{NIST_COLUMN.label}</p>
+        <div className="mt-3 grid gap-4 md:grid-cols-2">
+          <div>
+            <div className="font-mono text-xs uppercase tracking-wider text-text-muted">What your NIST work gives you</div>
+            <p className="mt-1 text-sm leading-relaxed text-text-primary">{row.nist.reuse}</p>
+          </div>
+          <div>
+            <div className="font-mono text-xs uppercase tracking-wider text-text-muted">What the AI Act adds beyond NIST</div>
+            <p className="mt-1 text-sm leading-relaxed text-text-primary">{row.nist.adds}</p>
+          </div>
+        </div>
+      </div>
+
       <div className="mt-4">
         <StatuteQuote citation={row.aiAct} />
       </div>
@@ -115,6 +153,7 @@ export default function Iso42001CrosswalkPage() {
   const mapped = ISO_42001_CROSSWALK.filter((row) => row.fit !== 'none')
   const gaps = ISO_42001_CROSSWALK.filter((row) => row.fit === 'none')
   const count = (fit: CrosswalkFit) => ISO_42001_CROSSWALK.filter((row) => row.fit === fit).length
+  const nistCount = (fit: CrosswalkFit) => ISO_42001_CROSSWALK.filter((row) => row.nist.fit === fit).length
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -147,6 +186,20 @@ export default function Iso42001CrosswalkPage() {
               {count('none')} with no counterpart
             </Badge>
           </div>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <Badge variant="outline" className="border-border-subtle text-text-muted font-mono text-xs">
+              NIST AI RMF 1.0
+            </Badge>
+            <Badge variant="outline" className={`font-mono text-xs ${FIT_STYLES.strong}`}>
+              {nistCount('strong')} strong
+            </Badge>
+            <Badge variant="outline" className={`font-mono text-xs ${FIT_STYLES.partial}`}>
+              {nistCount('partial')} partial
+            </Badge>
+            <Badge variant="outline" className={`font-mono text-xs ${FIT_STYLES.none}`}>
+              {nistCount('none')} with no counterpart
+            </Badge>
+          </div>
 
           <ContentsPanel
             id="sections"
@@ -163,6 +216,27 @@ export default function Iso42001CrosswalkPage() {
               },
             ]}
           />
+
+          <div className="mt-8 rounded-lg border border-border-subtle bg-surface-elevated p-5">
+            <h2 className="text-base font-semibold text-text-primary">The NIST AI RMF column</h2>
+            <p className="mt-1 text-xs text-text-muted">{NIST_COLUMN.label}</p>
+            <p className="mt-2 text-sm leading-relaxed text-text-primary">
+              {NIST_COLUMN.versionLine} {NIST_COLUMN.profileLine} Checked {displayDate(NIST_COLUMN.checkedAt)}.
+            </p>
+            <p className="mt-2 text-sm leading-relaxed text-text-primary">
+              NIST describes the framework as voluntary and law- and regulation-agnostic. A presumption of
+              conformity comes from harmonised standards (Article 40), common specifications (Article 41) or
+              Article 42, and on our reading the AI RMF is none of these.
+            </p>
+            <p className="mt-2 text-sm leading-relaxed text-text-primary">
+              Rated on NIST AI 100-1, the NIST column comes out at {nistCount('strong')} strong,{' '}
+              {nistCount('partial')} partial and {nistCount('none')} with no counterpart. Strong means a named AI RMF
+              outcome does the core act of the Act’s requirement and what remains is EU-specific detail. Partial
+              means NIST does part of it, or does it for a different audience or purpose. No counterpart means no
+              NIST outcome does it. The 42001 ratings were not made under this method, so the two sets of counts are
+              not a like-for-like comparison.
+            </p>
+          </div>
 
           <div className="mt-8 rounded-lg border border-silicon-amber/40 bg-silicon-amber/5 p-5">
             <h2 className="text-base font-semibold text-text-primary">ISO/IEC 42001 certification is not a presumption of conformity</h2>

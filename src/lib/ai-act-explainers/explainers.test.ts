@@ -7,7 +7,7 @@ import { verifyCitation } from '@/lib/rulepack/corpus'
 import { packDate } from '@/lib/compliance-v2/engine/dates'
 import { AI_ACT_FAQ } from './faq'
 import { HARMONISED_STANDARDS } from './harmonised-standards'
-import { ISO_42001_CROSSWALK } from './iso-42001'
+import { ISO_42001_CROSSWALK, NIST_COLUMN } from './iso-42001'
 import type { StatuteCitation } from './types'
 
 /**
@@ -36,6 +36,8 @@ const PROSE: Array<[string, string]> = [
     [`crosswalk:${row.id}:requirement`, row.requirement],
     [`crosswalk:${row.id}:reuse`, row.reuse],
     [`crosswalk:${row.id}:adds`, row.adds],
+    [`crosswalk:${row.id}:nist:reuse`, row.nist.reuse],
+    [`crosswalk:${row.id}:nist:adds`, row.nist.adds],
   ]),
 ]
 
@@ -142,6 +144,32 @@ describe('explainer content', () => {
       expect(text, where).not.toMatch(/42001[^.]*\b(?:satisf|presum|guarantee|ensures? compliance)/i)
     }
     expect(HARMONISED_STANDARDS.map((s) => s.reference).join(' ')).not.toMatch(/42001/)
+  })
+
+  it('every crosswalk row carries a NIST reading, with the fit counts of pack table 4a', () => {
+    const count = (fit: string) => ISO_42001_CROSSWALK.filter((row) => row.nist.fit === fit).length
+    expect(ISO_42001_CROSSWALK.length).toBe(20)
+    expect([count('strong'), count('partial'), count('none')]).toEqual([6, 7, 7])
+    for (const row of ISO_42001_CROSSWALK) {
+      expect(row.nist.reuse.length, row.id).toBeGreaterThan(20)
+      expect(row.nist.adds.length, row.id).toBeGreaterThan(20)
+      // A row with no NIST reference must be a "none" call, never a mapped one.
+      if (row.nist.refs.length === 0) expect(row.nist.fit, row.id).toBe('none')
+    }
+  })
+
+  it('NIST column copy never claims a presumption, and labels itself an S&S reading', () => {
+    for (const row of ISO_42001_CROSSWALK) {
+      for (const text of [row.nist.reuse, row.nist.adds]) {
+        expect(text, row.id).not.toMatch(/NIST[^.]*\b(?:satisf|presum|guarantee|ensures? compliance)/i)
+      }
+    }
+    expect(NIST_COLUMN.label).toBe('S&S reading; NIST has not published an AI Act mapping')
+    expect(NIST_COLUMN.versionLine).toBe(
+      'Maps NIST AI RMF 1.0 (January 2023). NIST says a revised version is in progress.',
+    )
+    expect(NIST_COLUMN.checkedAt).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    expect(NIST_COLUMN.profileLine).toContain('July 2024')
   })
 
   it('gap rows quote ISO nothing, and mapped rows name an ISO element', () => {
