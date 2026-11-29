@@ -58,13 +58,13 @@ export function evidenceLine(): EvidenceLine {
       // Article 16(g).
       'If you are the provider: the EU declaration of conformity.',
       // Article 26(1), (2), (6).
-      'If you are the deployer: records that you meet your own duties, such as using the system in line with the provider’s instructions for use, assigning human oversight to people with the necessary competence, training and authority, and keeping the logs under your control.',
+      'If you are the deployer: records that you meet your own duties, such as using the system in line with the provider’s instructions for use, assigning human oversight to people with the necessary competence, training and authority, and keeping the logs the system generates automatically, to the extent they are under your control.',
       // Article 23(1)(c) and Article 24(1).
-      'If you import or distribute the system: your checks, before it goes on the market, that it bears the CE marking and comes with the EU declaration of conformity and instructions for use.',
+      'If you import or distribute the system: your checks, before you place it on the market or make it available on the market, that it bears the CE marking and comes with the EU declaration of conformity and instructions for use.',
       // Article 40(1), Article 41(3) and HARMONISED_STANDARDS. "none has been adopted" is a
       // dated absence claim (fact-check 2026-11-29, EUR-Lex search for common specifications):
       // re-check it whenever HARMONISED_STANDARDS `checkedAt` moves.
-      `Conformity with a harmonised standard whose reference is published in the Official Journal gives a presumption of conformity, but only to the extent the standard covers the requirements. Common specifications adopted by the Commission would work the same way; none has been adopted. So far one standard is cited: ${HARMONISED_STANDARDS.map(
+      `Conformity with a harmonised standard whose reference is published in the Official Journal gives a presumption of conformity, but only to the extent the standard covers the requirements. Common specifications adopted by the Commission would work the same way; none has been adopted. Cited so far: ${HARMONISED_STANDARDS.map(
         (standard) => `${standard.reference}, which covers ${standard.covers}`
       ).join('; ')}.`,
     ],
