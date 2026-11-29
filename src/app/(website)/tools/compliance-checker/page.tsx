@@ -34,6 +34,8 @@ import { RULE_PACK } from '@/lib/rulepack'
 import { ComplianceIntake } from '@/components/tools/ComplianceIntake'
 import { ObligationList } from '@/components/tools/ObligationList'
 import { VendorQuestionList } from '@/components/tools/VendorQuestionList'
+import { EvidenceLineCard } from '@/components/tools/EvidenceLineCard'
+import { showsEvidenceLine } from '@/lib/compliance-evidence'
 import { ComplianceCheckerV2 } from '@/components/tools/checker-v2/ComplianceCheckerV2'
 import { COMPLIANCE_CHECKER_V2 } from '@/lib/flags'
 import { ReportGate } from '@/components/tools/ReportGate'
@@ -912,6 +914,8 @@ export default function ComplianceCheckerPage() {
               <div id="vendor-questions" className="scroll-mt-24">
                 <VendorQuestionList items={result.vendorQuestions} />
               </div>
+
+              {showsEvidenceLine(result.classification) && <EvidenceLineCard />}
 
               <Card id="adjacent" className="scroll-mt-24 bg-stone-charcoal border-border-subtle">
                 <CardHeader>
