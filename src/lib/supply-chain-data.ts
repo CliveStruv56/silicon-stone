@@ -19,9 +19,27 @@ export type IndustrySector =
   | 'telecom-networking'
   | 'energy-utilities'
 
+/** A whole-report reference: supports the node in general, not one sentence. */
 export interface EvidenceSource {
   label: string
   url: string
+}
+
+/**
+ * A source tied to one specific claim on a node (a market share, a "sole
+ * supplier" line). Nodes carry these once their text has been fact-checked
+ * claim by claim; the panel and the Markdown export list them under the node.
+ * Adding them to one node changes nothing on any other.
+ */
+export interface ClaimSource {
+  /** The claim as it appears on screen, or the part of it this source supports. */
+  claim: string
+  url: string
+  publisher: string
+  /** Publication date of the source, ISO `YYYY-MM-DD` (or `YYYY-MM` / `YYYY` when that is all the source gives). */
+  date: string
+  /** Optional short title of the document. */
+  title?: string
 }
 
 export interface NodeRiskProfile {
@@ -49,7 +67,14 @@ export interface SupplyChainNode {
   supplierQuestions?: string[]
   signalsToWatch?: string[]
   evidence?: EvidenceSource[]
-  lastReviewed?: string
+  /** Per-claim sources, added as each node's text is fact-checked. */
+  claimSources?: ClaimSource[]
+  /**
+   * When this node's text and scores were last reviewed, ISO `YYYY-MM-DD`.
+   * Required and per node: a node re-checked later gets its own date here,
+   * and no other node's stamp moves with it.
+   */
+  lastReviewed: string
   confidence?: ConfidenceLevel
   affects?: ChipExposure[]
 }
@@ -67,7 +92,12 @@ export interface SupplyChainScenario {
   summary: string
   affectedCountries: string[]
   affectedTypes: NodeType[]
-  nodeMultipliers: Partial<Record<string, number>>
+  /**
+   * How directly the scenario hits a named node, 0 to 10. Nodes not named
+   * here take a lower fallback from `affectedCountries` / `affectedTypes`
+   * (see `getScenarioPressure`). Editorial judgement, not measured data.
+   */
+  nodePressure: Partial<Record<string, number>>
   responseMoves: string[]
 }
 
@@ -94,6 +124,44 @@ export function getIndustrySectorLabel(value: IndustrySector): string {
   return INDUSTRY_SECTOR_OPTIONS.find((option) => option.value === value)?.label ?? value
 }
 
+export const CHIP_EXPOSURE_OPTIONS: { value: ChipExposure; label: string }[] = [
+  { value: 'ai-accelerators', label: 'AI accelerators / GPUs' },
+  { value: 'automotive-mcus', label: 'Automotive electronics' },
+  { value: 'industrial-control', label: 'Industrial control systems' },
+  { value: 'networking', label: 'Networking / infrastructure' },
+  { value: 'consumer-devices', label: 'Consumer devices' },
+]
+
+export const SOURCING_OPTIONS: { value: SourcingFlexibility; label: string }[] = [
+  { value: 'single-source', label: 'Single-source or unclear' },
+  { value: 'dual-source', label: 'Dual-source for key parts' },
+  { value: 'multi-source', label: 'Multi-source with qualified alternates' },
+]
+
+export const GEOGRAPHY_OPTIONS: { value: string; label: string }[] = [
+  { value: 'europe', label: 'Europe-facing operations' },
+  { value: 'asia', label: 'Asia-heavy supply base' },
+  { value: 'global', label: 'Global / mixed exposure' },
+]
+
+/** The on-screen label for any profile option, so the export never prints a raw code. */
+export function getProfileLabels(profile: ExposureProfile): Record<keyof ExposureProfile, string> {
+  return {
+    industry: getIndustrySectorLabel(profile.industry),
+    chipExposure: CHIP_EXPOSURE_OPTIONS.find(o => o.value === profile.chipExposure)?.label ?? profile.chipExposure,
+    sourcingFlexibility: SOURCING_OPTIONS.find(o => o.value === profile.sourcingFlexibility)?.label ?? profile.sourcingFlexibility,
+    geography: GEOGRAPHY_OPTIONS.find(o => o.value === profile.geography)?.label ?? profile.geography,
+  }
+}
+
+/** `2026-05-11` → `11 May 2026`. Formats only; never changes the date. */
+export function formatReviewDate(iso: string): string {
+  const [y, m, d] = iso.split('-').map(Number)
+  if (!y || !m || !d) return iso
+  const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+  return `${d} ${months[m - 1]} ${y}`
+}
+
 const SOURCE_OECD_2025: EvidenceSource = {
   label: 'OECD semiconductor value-chain mapping, 2025',
   url: 'https://www.oecd.org/en/publications/mapping-the-semiconductor-value-chain_4154cdbf-en.html',
@@ -109,7 +177,13 @@ const SOURCE_DELOITTE: EvidenceSource = {
   url: 'https://www2.deloitte.com/us/en/insights/industry/technology/semiconductor-chip-shortage-supply-chain.html',
 }
 
-const DEFAULT_REVIEWED = '2026-05-11'
+/**
+ * The date the whole node set was last reviewed together (the data last
+ * changed on 13 May 2026). Every node points at it through its own
+ * `lastReviewed` field; when a node is re-checked on its own, give that node
+ * a new date literal and leave this constant and the other nodes alone.
+ */
+const MAPPER_DATA_REVIEWED = '2026-05-11'
 
 const RISK_DEFAULTS: Record<RiskLevel, NodeRiskProfile> = {
   High: { exposure: 9, substitutability: 8, leadTime: 8, geopolitical: 8 },
@@ -139,7 +213,7 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
     supplierQuestions: ['Which products depend on TSMC below 7nm?', 'Which second-source options are qualified today?', 'What allocation rights exist during foundry constraint?'],
     signalsToWatch: ['Taiwan Strait military activity', 'TSMC advanced-node capacity commentary', 'EUV tool delivery delays'],
     evidence: [SOURCE_OECD_2025, SOURCE_CSET],
-    lastReviewed: DEFAULT_REVIEWED,
+    lastReviewed: MAPPER_DATA_REVIEWED,
     confidence: 'High',
     affects: ['ai-accelerators', 'consumer-devices', 'networking'],
   },
@@ -161,7 +235,7 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
     supplierQuestions: ['Which SKUs are on 5nm/3nm?', 'What is the foundry allocation path during disruption?', 'Can any designs be ported to mature or alternative nodes?'],
     signalsToWatch: ['TSMC 3nm/2nm ramp news', 'Taiwan power/water constraints', 'Cross-strait insurance and shipping signals'],
     evidence: [SOURCE_OECD_2025, SOURCE_CSET],
-    lastReviewed: DEFAULT_REVIEWED,
+    lastReviewed: MAPPER_DATA_REVIEWED,
     confidence: 'High',
     affects: ['ai-accelerators', 'consumer-devices'],
   },
@@ -183,7 +257,7 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
     supplierQuestions: ['Which products require Samsung-specific DRAM or NAND?', 'What alternates are qualified?', 'What inventory buffer exists for memory components?'],
     signalsToWatch: ['Korean memory capex signals', 'HBM allocation announcements', 'EUV memory layer demand'],
     evidence: [SOURCE_CSET, SOURCE_OECD_2025],
-    lastReviewed: DEFAULT_REVIEWED,
+    lastReviewed: MAPPER_DATA_REVIEWED,
     confidence: 'Medium',
     affects: ['ai-accelerators', 'consumer-devices', 'networking'],
   },
@@ -205,7 +279,7 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
     supplierQuestions: ['Which accelerators require SK Hynix HBM?', 'Are HBM allocations committed or forecast-only?', 'What lower-memory alternatives preserve operations?'],
     signalsToWatch: ['HBM3E/HBM4 qualification news', 'Nvidia/SK Hynix supply agreements', 'Korean memory export and capex signals'],
     evidence: [SOURCE_OECD_2025],
-    lastReviewed: DEFAULT_REVIEWED,
+    lastReviewed: MAPPER_DATA_REVIEWED,
     confidence: 'Medium',
     affects: ['ai-accelerators'],
   },
@@ -219,6 +293,7 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
     impact: 'EU chip supply disruption, Intel processor shortages.',
     marketShare: 'Key EU production node',
     country: 'Ireland',
+    lastReviewed: MAPPER_DATA_REVIEWED,
     dependencies: ['asml-veldhoven', 'amat-santaclara'],
   },
   {
@@ -230,6 +305,7 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
     details: 'Intel D1X R&D fab. Process technology development.',
     impact: 'Slowed Intel node development, competitive disadvantage.',
     country: 'USA',
+    lastReviewed: MAPPER_DATA_REVIEWED,
     dependencies: ['asml-veldhoven', 'amat-santaclara'],
   },
   {
@@ -242,6 +318,7 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
     impact: 'European automotive chip shortage.',
     marketShare: 'Key automotive supplier',
     country: 'Germany',
+    lastReviewed: MAPPER_DATA_REVIEWED,
     dependencies: ['asml-veldhoven', 'amat-santaclara'],
   },
   {
@@ -254,6 +331,7 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
     impact: 'Delayed US chip sovereignty timeline.',
     marketShare: 'Future capacity',
     country: 'USA',
+    lastReviewed: MAPPER_DATA_REVIEWED,
     dependencies: ['asml-veldhoven', 'amat-santaclara'],
   },
   {
@@ -265,6 +343,7 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
     details: 'Advanced DRAM development and production facility.',
     impact: 'DRAM technology development slowdown.',
     country: 'Japan',
+    lastReviewed: MAPPER_DATA_REVIEWED,
     dependencies: ['tokyo-electron', 'sumco-japan'],
   },
 
@@ -286,7 +365,7 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
     supplierQuestions: ['Which noble gas suppliers support the fab process?', 'What purity and stockpile assumptions are in place?', 'Have alternate sources been qualified since 2022?'],
     signalsToWatch: ['Ukraine infrastructure disruptions', 'Rare gas price spikes', 'Fab notices on consumables'],
     evidence: [SOURCE_CSET, SOURCE_OECD_2025],
-    lastReviewed: DEFAULT_REVIEWED,
+    lastReviewed: MAPPER_DATA_REVIEWED,
     confidence: 'Medium',
     affects: ['ai-accelerators', 'automotive-mcus', 'industrial-control', 'consumer-devices', 'networking'],
   },
@@ -300,6 +379,7 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
     impact: 'Capacitor shortage affecting all electronics.',
     marketShare: '40% of global palladium',
     country: 'Russia',
+    lastReviewed: MAPPER_DATA_REVIEWED,
   },
   {
     id: 'rare-earths-china',
@@ -311,6 +391,7 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
     impact: 'Magnet and electronics materials crisis.',
     marketShare: '60% of global processing',
     country: 'China',
+    lastReviewed: MAPPER_DATA_REVIEWED,
   },
   {
     id: 'sumco-japan',
@@ -322,6 +403,7 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
     impact: 'Fab production slowdown, wafer price increases.',
     marketShare: '25% of global wafers',
     country: 'Japan',
+    lastReviewed: MAPPER_DATA_REVIEWED,
   },
   {
     id: 'photoresist-japan',
@@ -340,7 +422,7 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
     supplierQuestions: ['Which photoresist family is used for critical layers?', 'Are second sources process-qualified?', 'What is the fab response plan for chemical allocation?'],
     signalsToWatch: ['Japanese chemical export rules', 'Photoresist capacity announcements', 'High-NA EUV material readiness'],
     evidence: [SOURCE_OECD_2025, SOURCE_CSET],
-    lastReviewed: DEFAULT_REVIEWED,
+    lastReviewed: MAPPER_DATA_REVIEWED,
     confidence: 'Medium',
     affects: ['ai-accelerators', 'consumer-devices', 'networking'],
   },
@@ -354,6 +436,7 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
     impact: 'European fab supply chain disruption.',
     marketShare: '15% of global wafers',
     country: 'Germany',
+    lastReviewed: MAPPER_DATA_REVIEWED,
   },
 
   // === EQUIPMENT ===
@@ -375,7 +458,7 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
     supplierQuestions: ['Which products require EUV layers?', 'What tool-capacity assumptions sit behind supplier forecasts?', 'What happens if node migration slips by 12-24 months?'],
     signalsToWatch: ['ASML backlog and shipment commentary', 'Export control changes', 'High-NA adoption timing'],
     evidence: [SOURCE_DELOITTE, SOURCE_OECD_2025],
-    lastReviewed: DEFAULT_REVIEWED,
+    lastReviewed: MAPPER_DATA_REVIEWED,
     confidence: 'High',
     affects: ['ai-accelerators', 'consumer-devices', 'networking'],
   },
@@ -389,6 +472,7 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
     impact: 'Fab expansion and maintenance delays.',
     marketShare: '20% of wafer fab equipment',
     country: 'USA',
+    lastReviewed: MAPPER_DATA_REVIEWED,
   },
   {
     id: 'lam-fremont',
@@ -400,6 +484,7 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
     impact: 'Memory fab capacity constraints.',
     marketShare: '15% of wafer fab equipment',
     country: 'USA',
+    lastReviewed: MAPPER_DATA_REVIEWED,
   },
   {
     id: 'tokyo-electron',
@@ -411,6 +496,7 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
     impact: 'Fab tooling shortages.',
     marketShare: '15% of wafer fab equipment',
     country: 'Japan',
+    lastReviewed: MAPPER_DATA_REVIEWED,
   },
   {
     id: 'zeiss-oberkochen',
@@ -429,7 +515,7 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
     supplierQuestions: ['Does foundry capacity rely on new EUV installs?', 'Which fabs are exposed to High-NA transition timing?', 'What mature-node fallback exists?'],
     signalsToWatch: ['ZEISS SMT capacity signals', 'ASML EUV shipment cadence', 'High-NA optics production updates'],
     evidence: [SOURCE_DELOITTE, SOURCE_OECD_2025],
-    lastReviewed: DEFAULT_REVIEWED,
+    lastReviewed: MAPPER_DATA_REVIEWED,
     confidence: 'High',
     affects: ['ai-accelerators', 'consumer-devices', 'networking'],
   },
@@ -450,7 +536,7 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
     supplierQuestions: ['Are supplier forecasts dependent on new EUV tools?', 'What lead-time assumptions are baked into capacity plans?', 'Which products can run on installed capacity only?'],
     signalsToWatch: ['TRUMPF laser production updates', 'ASML lead-time commentary', 'High-NA EUV ramp news'],
     evidence: [SOURCE_DELOITTE, SOURCE_OECD_2025],
-    lastReviewed: DEFAULT_REVIEWED,
+    lastReviewed: MAPPER_DATA_REVIEWED,
     confidence: 'High',
     affects: ['ai-accelerators', 'consumer-devices', 'networking'],
   },
@@ -466,6 +552,7 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
     impact: 'AI development slowdown, market volatility.',
     marketShare: '80%+ of AI accelerators',
     country: 'USA',
+    lastReviewed: MAPPER_DATA_REVIEWED,
     dependencies: ['tsmc-hsinchu', 'sk-hynix-icheon'],
   },
   {
@@ -477,6 +564,7 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
     details: 'CPU and GPU design. Key competitor to Intel and Nvidia.',
     impact: 'Reduced competition in processor market.',
     country: 'USA',
+    lastReviewed: MAPPER_DATA_REVIEWED,
     dependencies: ['tsmc-hsinchu'],
   },
   {
@@ -489,6 +577,7 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
     impact: 'Mobile and IoT chip design disruption.',
     marketShare: '99% of mobile CPUs',
     country: 'UK',
+    lastReviewed: MAPPER_DATA_REVIEWED,
   },
   {
     id: 'qualcomm-sandiego',
@@ -500,6 +589,7 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
     impact: 'Mobile connectivity and SoC supply issues.',
     marketShare: '30% of mobile SoCs',
     country: 'USA',
+    lastReviewed: MAPPER_DATA_REVIEWED,
     dependencies: ['tsmc-hsinchu', 'samsung-pyeongtaek'],
   },
   {
@@ -511,6 +601,7 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
     details: 'Networking and infrastructure chip design.',
     impact: 'Data centre and networking equipment delays.',
     country: 'USA',
+    lastReviewed: MAPPER_DATA_REVIEWED,
     dependencies: ['tsmc-hsinchu'],
   },
 
@@ -533,7 +624,7 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
     supplierQuestions: ['Which package technology does the accelerator use?', 'Is delivery constrained by CoWoS capacity?', 'What is the committed allocation versus forecast demand?'],
     signalsToWatch: ['TSMC advanced packaging capex', 'Nvidia and AMD accelerator allocation', 'Substrate shortage commentary'],
     evidence: [SOURCE_OECD_2025],
-    lastReviewed: DEFAULT_REVIEWED,
+    lastReviewed: MAPPER_DATA_REVIEWED,
     confidence: 'Medium',
     affects: ['ai-accelerators'],
   },
@@ -554,7 +645,7 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
     supplierQuestions: ['Which package substrate is used?', 'Are alternative substrate suppliers qualified?', 'What is the substrate allocation policy under shortage?'],
     signalsToWatch: ['ABF substrate pricing', 'Package substrate capex', 'AI server lead-time changes'],
     evidence: [SOURCE_OECD_2025, SOURCE_CSET],
-    lastReviewed: DEFAULT_REVIEWED,
+    lastReviewed: MAPPER_DATA_REVIEWED,
     confidence: 'Medium',
     affects: ['ai-accelerators', 'networking'],
   },
@@ -576,7 +667,7 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
     supplierQuestions: ['Which HBM generation is used?', 'Who owns memory allocation risk?', 'Can the workload run on alternative accelerators?'],
     signalsToWatch: ['HBM3E/HBM4 supply agreements', 'Memory vendor capex', 'AI accelerator shipment revisions'],
     evidence: [SOURCE_OECD_2025],
-    lastReviewed: DEFAULT_REVIEWED,
+    lastReviewed: MAPPER_DATA_REVIEWED,
     confidence: 'Medium',
     affects: ['ai-accelerators'],
   },
@@ -599,7 +690,7 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
     supplierQuestions: ['Which EDA tools and IP blocks are used?', 'Could export controls affect access?', 'What is the validated fallback flow?'],
     signalsToWatch: ['US export-control updates', 'EDA vendor licensing changes', 'China substitution policy'],
     evidence: [SOURCE_CSET, SOURCE_OECD_2025],
-    lastReviewed: DEFAULT_REVIEWED,
+    lastReviewed: MAPPER_DATA_REVIEWED,
     confidence: 'High',
     affects: ['ai-accelerators', 'automotive-mcus', 'industrial-control', 'networking', 'consumer-devices'],
   },
@@ -620,7 +711,7 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
     supplierQuestions: ['Do components use gallium or germanium inputs?', 'What country-of-origin controls apply?', 'Are alternate material suppliers qualified?'],
     signalsToWatch: ['China export licensing changes', 'Critical minerals price spikes', 'EU/US strategic stockpile announcements'],
     evidence: [SOURCE_OECD_2025],
-    lastReviewed: DEFAULT_REVIEWED,
+    lastReviewed: MAPPER_DATA_REVIEWED,
     confidence: 'Medium',
     affects: ['automotive-mcus', 'industrial-control', 'networking'],
   },
@@ -724,52 +815,183 @@ export function getNodeRiskProfile(node: SupplyChainNode): NodeRiskProfile {
   return node.riskProfile ?? RISK_DEFAULTS[node.risk]
 }
 
+// --- Scoring --------------------------------------------------------------
+//
+// Every number below is Silicon & Stone's editorial judgement of relative
+// exposure, not measured data. The page says so next to the scores, and the
+// "How the scores work" note on the page restates this model in plain words:
+// if you change a weight here, change that note (it reads these constants).
+//
+// The score is a weighted average of three parts, each on 0 to 10, so it can
+// never exceed 10 and nothing is clamped (clamping is what made 12 to 18 nodes
+// tie at 10/10 and left the ranking to data-file order):
+//
+//   structural   average of the node's four 0-10 sub-scores
+//   scenario     how directly the chosen stress scenario hits the node
+//   relevance    how much the node matters to the profile (chip class,
+//                industry, supply footprint)
+//
+// Sourcing posture then takes a share off, scaled by how replaceable the node
+// is: a sole-source node gets almost no relief from dual- or multi-sourcing.
+
+export const SCORE_WEIGHTS = {
+  structural: 0.3,
+  scenario: 0.4,
+  relevance: 0.3,
+} as const
+
+/** Inside the relevance part: how much each profile input counts. */
+export const RELEVANCE_WEIGHTS = {
+  chipClass: 0.45,
+  industry: 0.35,
+  footprint: 0.2,
+} as const
+
+/** Largest share sourcing posture can take off a node's score. */
+export const SOURCING_MAX_RELIEF: Record<SourcingFlexibility, number> = {
+  'single-source': 0,
+  'dual-source': 0.2,
+  'multi-source': 0.4,
+}
+
+/**
+ * Scenario pressure for a node the scenario does not name. Lower than any
+ * named target, so a scenario's own nodes lead its ranking.
+ */
+export const SCENARIO_FALLBACK_PRESSURE = {
+  countryAndType: 5,
+  country: 4,
+  type: 3,
+  none: 1,
+} as const
+
+/** Chip-class relevance: tagged for this chip class, tagged for others only, or not yet tagged. */
+export const CHIP_CLASS_RELEVANCE = {
+  tagged: 10,
+  untagged: 5,
+  otherClassesOnly: 2,
+} as const
+
+/** Supply-footprint relevance: node in the region the footprint leans on, elsewhere, or a global footprint. */
+export const FOOTPRINT_RELEVANCE = {
+  match: 10,
+  global: 7,
+  elsewhere: 4,
+} as const
+
+const EUROPE_COUNTRIES = ['Netherlands', 'Germany', 'Ireland', 'UK']
+const ASIA_COUNTRIES = ['Taiwan', 'South Korea', 'Japan', 'China']
+
+/**
+ * How much each industry leans on each layer of the chain, 0 to 10. Editorial.
+ * A listed country adds one point (capped at 10) where an industry leans on it
+ * disproportionately.
+ */
+const INDUSTRY_LAYER_RELEVANCE: Record<IndustrySector, Record<NodeType, number>> = {
+  'industrial-manufacturing': { Fab: 7, Material: 8, Equipment: 6, Design: 4, Packaging: 5, IP: 5 },
+  automotive: { Fab: 8, Material: 8, Equipment: 5, Design: 5, Packaging: 7, IP: 5 },
+  'ai-infrastructure': { Fab: 9, Material: 5, Equipment: 5, Design: 8, Packaging: 10, IP: 6 },
+  'cloud-data-center': { Fab: 9, Material: 5, Equipment: 5, Design: 8, Packaging: 9, IP: 5 },
+  'consumer-electronics': { Fab: 8, Material: 6, Equipment: 5, Design: 7, Packaging: 7, IP: 5 },
+  'defence-aerospace': { Fab: 6, Material: 9, Equipment: 7, Design: 6, Packaging: 5, IP: 8 },
+  'medical-devices': { Fab: 7, Material: 7, Equipment: 6, Design: 5, Packaging: 5, IP: 5 },
+  'telecom-networking': { Fab: 8, Material: 5, Equipment: 5, Design: 8, Packaging: 6, IP: 7 },
+  'energy-utilities': { Fab: 6, Material: 8, Equipment: 7, Design: 4, Packaging: 4, IP: 4 },
+}
+
+const INDUSTRY_COUNTRY_EMPHASIS: Partial<Record<IndustrySector, string[]>> = {
+  automotive: ['Germany', 'Japan'],
+  'defence-aerospace': ['USA', 'Netherlands'],
+  'ai-infrastructure': ['Taiwan', 'South Korea'],
+  'cloud-data-center': ['Taiwan', 'South Korea'],
+}
+
+/** The four sub-scores, averaged. Unrounded: rounding happens only for display. */
+export function getStructuralScore(node: SupplyChainNode): number {
+  const p = getNodeRiskProfile(node)
+  return (p.exposure + p.substitutability + p.leadTime + p.geopolitical) / 4
+}
+
+/** Kept for callers that want the rounded structural score. */
 export function getNodeRiskScore(node: SupplyChainNode): number {
-  const profile = getNodeRiskProfile(node)
-  return Math.round((profile.exposure + profile.substitutability + profile.leadTime + profile.geopolitical) / 4)
+  return Math.round(getStructuralScore(node))
 }
 
-export function getScenarioMultiplier(node: SupplyChainNode, scenarioId: ScenarioId): number {
-  const scenario = SUPPLY_CHAIN_SCENARIOS.find(item => item.id === scenarioId)
-  if (!scenario || scenario.id === 'baseline') return 1
-  return scenario.nodeMultipliers[node.id]
-    ?? (scenario.affectedCountries.includes(node.country) ? 1.35 : 1)
-    * (scenario.affectedTypes.includes(node.type) ? 1.2 : 1)
+export function getScenario(scenarioId: ScenarioId): SupplyChainScenario {
+  return SUPPLY_CHAIN_SCENARIOS.find(item => item.id === scenarioId) ?? SUPPLY_CHAIN_SCENARIOS[0]
 }
 
-export function getScenarioAdjustedScore(node: SupplyChainNode, scenarioId: ScenarioId): number {
-  return Math.min(10, Math.round(getNodeRiskScore(node) * getScenarioMultiplier(node, scenarioId)))
+/**
+ * How directly the scenario hits this node, 0 to 10. In the baseline there is
+ * no shock, so the pressure is the node's own structural score.
+ */
+export function getScenarioPressure(node: SupplyChainNode, scenarioId: ScenarioId): number {
+  const scenario = getScenario(scenarioId)
+  if (scenario.id === 'baseline') return getStructuralScore(node)
+  const named = scenario.nodePressure[node.id]
+  if (named !== undefined) return named
+  const country = scenario.affectedCountries.includes(node.country)
+  const type = scenario.affectedTypes.includes(node.type)
+  if (country && type) return SCENARIO_FALLBACK_PRESSURE.countryAndType
+  if (country) return SCENARIO_FALLBACK_PRESSURE.country
+  if (type) return SCENARIO_FALLBACK_PRESSURE.type
+  return SCENARIO_FALLBACK_PRESSURE.none
 }
 
-// Industry-sector weighting against node type. Values >1 raise relative exposure
-// for a node when it sits in the bottleneck the sector actually depends on; <1
-// damps nodes the sector cares less about. Designed to nudge top-N rankings,
-// not to dominate them — chip class and scenario remain the primary drivers.
-const INDUSTRY_NODE_TYPE_WEIGHTS: Record<IndustrySector, Partial<Record<NodeType, number>>> = {
-  'industrial-manufacturing': { Material: 1.15, Equipment: 1.1, Fab: 1.05 },
-  automotive: { Packaging: 1.15, Fab: 1.1, Material: 1.1 },
-  'ai-infrastructure': { Packaging: 1.2, Fab: 1.15, Design: 1.15, IP: 1.05 },
-  'cloud-data-center': { Fab: 1.15, Packaging: 1.15, Design: 1.1 },
-  'consumer-electronics': { Fab: 1.1, Packaging: 1.05 },
-  'defence-aerospace': { Material: 1.2, IP: 1.15, Equipment: 1.1, Fab: 1.05 },
-  'medical-devices': { Material: 1.1, Equipment: 1.05 },
-  'telecom-networking': { Fab: 1.1, Design: 1.1, IP: 1.05 },
-  'energy-utilities': { Material: 1.15, Equipment: 1.1 },
+export function getChipClassRelevance(node: SupplyChainNode, chip: ChipExposure): number {
+  if (!node.affects?.length) return CHIP_CLASS_RELEVANCE.untagged
+  return node.affects.includes(chip) ? CHIP_CLASS_RELEVANCE.tagged : CHIP_CLASS_RELEVANCE.otherClassesOnly
 }
 
-// A few sectors care disproportionately about specific countries; allows targeted
-// boosts (e.g., automotive on Japan/Germany for materials and analog).
-const INDUSTRY_COUNTRY_WEIGHTS: Partial<Record<IndustrySector, Partial<Record<string, number>>>> = {
-  automotive: { Germany: 1.1, Japan: 1.08 },
-  'defence-aerospace': { USA: 1.08, Netherlands: 1.05 },
-  'ai-infrastructure': { Taiwan: 1.1, 'South Korea': 1.08 },
-  'cloud-data-center': { Taiwan: 1.08, 'South Korea': 1.05 },
+export function getIndustryRelevance(node: SupplyChainNode, industry: IndustrySector): number {
+  const base = INDUSTRY_LAYER_RELEVANCE[industry][node.type]
+  const emphasis = INDUSTRY_COUNTRY_EMPHASIS[industry]?.includes(node.country) ? 1 : 0
+  return Math.min(10, base + emphasis)
 }
 
-function getIndustryMultiplier(node: SupplyChainNode, industry: IndustrySector): number {
-  const typeWeight = INDUSTRY_NODE_TYPE_WEIGHTS[industry]?.[node.type] ?? 1
-  const countryWeight = INDUSTRY_COUNTRY_WEIGHTS[industry]?.[node.country] ?? 1
-  return typeWeight * countryWeight
+export function getFootprintRelevance(node: SupplyChainNode, geography: string): number {
+  if (geography === 'europe') return EUROPE_COUNTRIES.includes(node.country) ? FOOTPRINT_RELEVANCE.match : FOOTPRINT_RELEVANCE.elsewhere
+  if (geography === 'asia') return ASIA_COUNTRIES.includes(node.country) ? FOOTPRINT_RELEVANCE.match : FOOTPRINT_RELEVANCE.elsewhere
+  return FOOTPRINT_RELEVANCE.global
+}
+
+export function getProfileRelevance(node: SupplyChainNode, profile: ExposureProfile): number {
+  return (
+    RELEVANCE_WEIGHTS.chipClass * getChipClassRelevance(node, profile.chipExposure) +
+    RELEVANCE_WEIGHTS.industry * getIndustryRelevance(node, profile.industry) +
+    RELEVANCE_WEIGHTS.footprint * getFootprintRelevance(node, profile.geography)
+  )
+}
+
+/** Share of the score sourcing posture removes for this node (0 for single-source). */
+export function getSourcingRelief(node: SupplyChainNode, sourcing: SourcingFlexibility): number {
+  const replaceability = (11 - getNodeRiskProfile(node).substitutability) / 10 // 0.1 for a sole source, 1 for the easiest swap
+  return SOURCING_MAX_RELIEF[sourcing] * Math.min(1, Math.max(0, replaceability))
+}
+
+export interface ExposureBreakdown {
+  structural: number
+  scenarioPressure: number
+  relevance: number
+  sourcingRelief: number
+  /** 0 to 10, unrounded. Use `formatScore` to display. */
+  score: number
+}
+
+export function getExposureBreakdown(
+  node: SupplyChainNode,
+  profile: ExposureProfile,
+  scenarioId: ScenarioId
+): ExposureBreakdown {
+  const structural = getStructuralScore(node)
+  const scenarioPressure = getScenarioPressure(node, scenarioId)
+  const relevance = getProfileRelevance(node, profile)
+  const sourcingRelief = getSourcingRelief(node, profile.sourcingFlexibility)
+  const blended =
+    SCORE_WEIGHTS.structural * structural +
+    SCORE_WEIGHTS.scenario * scenarioPressure +
+    SCORE_WEIGHTS.relevance * relevance
+  return { structural, scenarioPressure, relevance, sourcingRelief, score: blended * (1 - sourcingRelief) }
 }
 
 export function scoreNodeForExposure(
@@ -777,33 +999,94 @@ export function scoreNodeForExposure(
   profile: ExposureProfile,
   scenarioId: ScenarioId
 ): number {
-  const baseScore = getScenarioAdjustedScore(node, scenarioId)
-  const chipMatch = node.affects?.includes(profile.chipExposure) ? 1.25 : 1
-  const sourcingMultiplier = profile.sourcingFlexibility === 'single-source'
-    ? 1.25
-    : profile.sourcingFlexibility === 'dual-source'
-      ? 1.08
-      : 0.92
-  const geographyMultiplier = profile.geography === 'europe' && ['Netherlands', 'Germany', 'Ireland', 'UK'].includes(node.country)
-    ? 1.12
-    : profile.geography === 'asia' && ['Taiwan', 'South Korea', 'Japan', 'China'].includes(node.country)
-      ? 1.12
-      : 1
-  const industryMultiplier = getIndustryMultiplier(node, profile.industry)
+  return getExposureBreakdown(node, profile, scenarioId).score
+}
 
-  return Math.min(10, Math.round(baseScore * chipMatch * sourcingMultiplier * geographyMultiplier * industryMultiplier))
+/** One decimal place: enough to separate nodes, no more precision than the model has. */
+export function formatScore(score: number): string {
+  return score.toFixed(1)
+}
+
+export type RankedNode = SupplyChainNode & { exposureScore: number; breakdown: ExposureBreakdown }
+
+/**
+ * Every node ranked by the model. Ties are broken by scenario pressure, then
+ * structural score, then name, so the order never depends on where a node
+ * sits in the data file.
+ */
+export function rankNodesForExposure(
+  profile: ExposureProfile,
+  scenarioId: ScenarioId,
+  nodes: SupplyChainNode[] = SUPPLY_CHAIN_NODES
+): RankedNode[] {
+  return nodes
+    .map(node => {
+      const breakdown = getExposureBreakdown(node, profile, scenarioId)
+      return { ...node, exposureScore: breakdown.score, breakdown }
+    })
+    .sort((a, b) =>
+      b.exposureScore - a.exposureScore ||
+      b.breakdown.scenarioPressure - a.breakdown.scenarioPressure ||
+      b.breakdown.structural - a.breakdown.structural ||
+      a.name.localeCompare(b.name)
+    )
 }
 
 export function getTopExposureNodes(
   profile: ExposureProfile,
   scenarioId: ScenarioId,
-  limit = 5
-): Array<SupplyChainNode & { exposureScore: number }> {
-  return SUPPLY_CHAIN_NODES
-    .map(node => ({ ...node, exposureScore: scoreNodeForExposure(node, profile, scenarioId) }))
-    .sort((a, b) => b.exposureScore - a.exposureScore)
-    .slice(0, limit)
+  limit = 5,
+  nodes: SupplyChainNode[] = SUPPLY_CHAIN_NODES
+): RankedNode[] {
+  return rankNodesForExposure(profile, scenarioId, nodes).slice(0, limit)
 }
+
+export interface AttributedItem {
+  text: string
+  nodeId: string
+  nodeName: string
+}
+
+export interface RunGuidance {
+  supplierQuestions: AttributedItem[]
+  mitigationMoves: AttributedItem[]
+  signalsToWatch: AttributedItem[]
+}
+
+/**
+ * Questions, mitigation moves and signals for a run, drawn from the nodes that
+ * rank top in that run and taken in turn (first item of each node, then the
+ * second, ...), so one node cannot fill the list. Nodes without detailed text
+ * are skipped. Each item says which node it came from.
+ */
+export function getRunGuidance(topNodes: SupplyChainNode[], perList = 3): RunGuidance {
+  const roundRobin = (pick: (node: SupplyChainNode) => string[] | undefined): AttributedItem[] => {
+    const lists = topNodes
+      .map(node => ({ node, items: pick(node) ?? [] }))
+      .filter(entry => entry.items.length > 0)
+    const out: AttributedItem[] = []
+    const seen = new Set<string>()
+    for (let round = 0; out.length < perList && lists.some(entry => entry.items.length > round); round++) {
+      for (const { node, items } of lists) {
+        const text = items[round]
+        if (text === undefined || seen.has(text)) continue
+        seen.add(text)
+        out.push({ text, nodeId: node.id, nodeName: node.name })
+        if (out.length >= perList) break
+      }
+    }
+    return out
+  }
+  return {
+    supplierQuestions: roundRobin(node => node.supplierQuestions),
+    mitigationMoves: roundRobin(node => node.mitigationOptions),
+    signalsToWatch: roundRobin(node => node.signalsToWatch),
+  }
+}
+
+/** The one-line caveat shown next to every set of scores, in the snapshot and in the export. */
+export const EDITORIAL_SCORE_NOTE =
+  'The 0 to 10 scores are Silicon & Stone’s editorial judgement of relative exposure, not measured data.'
 
 export const SUPPLY_CHAIN_SCENARIOS: SupplyChainScenario[] = [
   {
@@ -812,7 +1095,7 @@ export const SUPPLY_CHAIN_SCENARIOS: SupplyChainScenario[] = [
     summary: 'Normal volatility. Scores reflect structural concentration and substitution difficulty.',
     affectedCountries: [],
     affectedTypes: [],
-    nodeMultipliers: {},
+    nodePressure: {},
     responseMoves: ['Map single-source parts', 'Confirm qualified alternates', 'Review allocation rights'],
   },
   {
@@ -821,13 +1104,13 @@ export const SUPPLY_CHAIN_SCENARIOS: SupplyChainScenario[] = [
     summary: 'A Taiwan Strait shock affects advanced logic, packaging, shipping, insurance, and customer allocation.',
     affectedCountries: ['Taiwan'],
     affectedTypes: ['Fab', 'Packaging'],
-    nodeMultipliers: {
-      'tsmc-hsinchu': 1.55,
-      'tsmc-tainan': 1.55,
-      'tsmc-cowos': 1.65,
-      'nvidia-santaclara': 1.25,
-      'amd-santaclara': 1.2,
-      'qualcomm-sandiego': 1.15,
+    nodePressure: {
+      'tsmc-hsinchu': 10,
+      'tsmc-tainan': 10,
+      'tsmc-cowos': 10,
+      'nvidia-santaclara': 7,
+      'amd-santaclara': 6,
+      'qualcomm-sandiego': 5,
     },
     responseMoves: ['Rank products by Taiwan dependency', 'Separate front-end wafer and packaging exposure', 'Brief leadership on allocation and redesign options'],
   },
@@ -837,14 +1120,14 @@ export const SUPPLY_CHAIN_SCENARIOS: SupplyChainScenario[] = [
     summary: 'Lithography tool or subsystem constraints slow advanced-node capacity expansion and node migration.',
     affectedCountries: ['Netherlands', 'Germany'],
     affectedTypes: ['Equipment'],
-    nodeMultipliers: {
-      'asml-veldhoven': 1.55,
-      'zeiss-oberkochen': 1.55,
-      'trumpf-germany': 1.55,
-      'tsmc-hsinchu': 1.2,
-      'tsmc-tainan': 1.2,
-      'samsung-pyeongtaek': 1.15,
-      'sk-hynix-icheon': 1.15,
+    nodePressure: {
+      'asml-veldhoven': 10,
+      'zeiss-oberkochen': 10,
+      'trumpf-germany': 10,
+      'tsmc-hsinchu': 6,
+      'tsmc-tainan': 6,
+      'samsung-pyeongtaek': 5,
+      'sk-hynix-icheon': 5,
     },
     responseMoves: ['Test 12-24 month node migration delays', 'Identify mature-node fallbacks', 'Track tool delivery exposure in supplier forecasts'],
   },
@@ -854,13 +1137,14 @@ export const SUPPLY_CHAIN_SCENARIOS: SupplyChainScenario[] = [
     summary: 'AI hardware availability is limited by memory stacks and advanced package integration.',
     affectedCountries: ['South Korea', 'Taiwan', 'Japan'],
     affectedTypes: ['Packaging', 'Fab'],
-    nodeMultipliers: {
-      'hbm-korea': 1.65,
-      'sk-hynix-icheon': 1.45,
-      'samsung-pyeongtaek': 1.25,
-      'micron-hiroshima': 1.25,
-      'tsmc-cowos': 1.45,
-      'nvidia-santaclara': 1.35,
+    nodePressure: {
+      'hbm-korea': 10,
+      'tsmc-cowos': 10,
+      'sk-hynix-icheon': 9,
+      'abf-substrates-japan': 9,
+      'samsung-pyeongtaek': 8,
+      'micron-hiroshima': 8,
+      'nvidia-santaclara': 7,
     },
     responseMoves: ['Classify workloads by HBM dependency', 'Ask accelerator vendors for allocation evidence', 'Create lower-bandwidth compute fallbacks'],
   },
@@ -870,12 +1154,12 @@ export const SUPPLY_CHAIN_SCENARIOS: SupplyChainScenario[] = [
     summary: 'Policy restrictions affect access to advanced tools, EDA, critical materials, or China-linked supply routes.',
     affectedCountries: ['China', 'USA', 'Netherlands'],
     affectedTypes: ['Equipment', 'IP', 'Material'],
-    nodeMultipliers: {
-      'eda-us': 1.5,
-      'asml-veldhoven': 1.3,
-      'rare-earths-china': 1.45,
-      'gallium-germanium-china': 1.55,
-      'photoresist-japan': 1.15,
+    nodePressure: {
+      'gallium-germanium-china': 10,
+      'eda-us': 10,
+      'rare-earths-china': 9,
+      'asml-veldhoven': 8,
+      'photoresist-japan': 6,
     },
     responseMoves: ['Screen supplier exposure to controlled countries', 'Confirm licence dependencies', 'Build an export-control watchlist for critical components'],
   },

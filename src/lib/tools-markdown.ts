@@ -18,7 +18,13 @@ import type {
   SupplyChainScenario,
   ExposureProfile as SupplyExposureProfile,
 } from './supply-chain-data'
-import { getIndustrySectorLabel } from './supply-chain-data'
+import {
+  EDITORIAL_SCORE_NOTE,
+  formatReviewDate,
+  formatScore,
+  getProfileLabels,
+  getRunGuidance,
+} from './supply-chain-data'
 
 const isoDate = () => new Date().toISOString().slice(0, 10)
 
@@ -261,23 +267,32 @@ interface SupplyMapArgs {
 }
 
 function nodeMarkdown(node: SupplyChainNode, exposureScore?: number | null): string {
-  const score = exposureScore != null ? `**Your exposure score:** ${exposureScore}/10  \n` : ''
+  const score = exposureScore != null ? `**Your exposure score:** ${formatScore(exposureScore)}/10 (editorial)  \n` : ''
   const market = node.marketShare ? `**Market position:** ${node.marketShare}  \n` : ''
   const lead = node.leadTime ? `**Lead-time reality:** ${node.leadTime}  \n` : ''
   const sub = node.substitutability ? `**Substitutability:** ${node.substitutability}  \n` : ''
   const mitigation = node.mitigationOptions?.length ? `\n**Mitigation moves:**\n${bullets(node.mitigationOptions)}\n` : ''
   const questions = node.supplierQuestions?.length ? `\n**Supplier questions:**\n${bullets(node.supplierQuestions)}\n` : ''
   const signals = node.signalsToWatch?.length ? `\n**Signals to watch:**\n${bullets(node.signalsToWatch)}\n` : ''
+  const claims = node.claimSources?.length
+    ? `\n**Sources for specific claims:**\n${node.claimSources
+        .map((s) => `- ${s.claim}: [${s.title ?? s.publisher}](${s.url}), ${s.publisher}, ${s.date}`)
+        .join('\n')}\n`
+    : ''
   const evidence = node.evidence?.length
     ? `\n**Evidence:**\n${node.evidence.map((s) => `- [${s.label}](${s.url})`).join('\n')}\n`
-    : ''
+    : node.claimSources?.length
+      ? ''
+      : '\n**Evidence:** Curated Silicon & Stone assessment. Source references pending detailed review.\n'
   return `### ${node.name} (${node.type}, ${node.country})
 **Risk:** ${node.risk}
 ${score}${market}${lead}${sub}
 ${node.details}
 
 **Failure impact:** ${node.impact}
-${mitigation}${questions}${signals}${evidence}`
+${mitigation}${questions}${signals}${claims}${evidence}
+_Last reviewed: ${formatReviewDate(node.lastReviewed)}_
+`
 }
 
 /**
@@ -288,24 +303,25 @@ const FOLLOW_ON = MODULES.find(m => m.id === 'manufacturing-exposure')!
 
 export function supplyChainMapperMarkdown(args: SupplyMapArgs): string {
   const { profile, scenario, topNodes, selectedNode, selectedNodeExposureScore } = args
+  const labels = getProfileLabels(profile)
+  const guidance = getRunGuidance(topNodes, 6)
+  const attributed = (items: { text: string; nodeName: string }[]) => items.map((i) => `${i.text} (${i.nodeName})`)
 
   const topList = topNodes
-    .map((node) => `- **${node.name}** (${node.type}, ${node.country}) — exposure ${node.exposureScore}/10. ${node.impact}`)
+    .map((node) => `- **${node.name}** (${node.type}, ${node.country}) — exposure ${formatScore(node.exposureScore)}/10. ${node.impact}`)
     .join('\n')
-
-  const supplierQuestions = topNodes
-    .flatMap((node) => node.supplierQuestions ?? [])
-    .slice(0, 6)
 
   return `# Supply Chain Exposure Snapshot
 
 _Generated ${isoDate()} · First-pass diagnostic, not a full supplier audit._
 
+_${EDITORIAL_SCORE_NOTE} How they are built: ${absoluteUrl('/tools/supply-chain-mapper#how-the-scores-work')}_
+
 ## Operating profile
-- **Industry:** ${getIndustrySectorLabel(profile.industry)}
-- **Critical chip class:** ${profile.chipExposure}
-- **Sourcing posture:** ${profile.sourcingFlexibility}
-- **Supply footprint:** ${profile.geography}
+- **Industry:** ${labels.industry}
+- **Critical chip class:** ${labels.chipExposure}
+- **Sourcing posture:** ${labels.sourcingFlexibility}
+- **Supply footprint:** ${labels.geography}
 
 ## Stress scenario
 **${scenario.name}** — ${scenario.summary}
@@ -317,10 +333,15 @@ ${bullets(scenario.responseMoves)}
 ${topList}
 
 ## Questions for procurement
-${bullets(supplierQuestions, 'Confirm second-source qualification and allocation rights for the top three nodes above.')}
+${bullets(attributed(guidance.supplierQuestions), 'Confirm second-source qualification and allocation rights for the top three nodes above.')}
 
-${selectedNode ? `## Selected node detail\n\n${nodeMarkdown(selectedNode, selectedNodeExposureScore)}` : ''}
-## Next step
+## Mitigation moves for these nodes
+${bullets(attributed(guidance.mitigationMoves), 'Map single-source parts and confirm qualified alternates for the nodes above.')}
+
+## Signals to watch
+${bullets(attributed(guidance.signalsToWatch), 'Supplier allocation notices and lead-time changes for the nodes above.')}
+
+${selectedNode ? `## Selected node detail\n\n${nodeMarkdown(selectedNode, selectedNodeExposureScore)}\n` : ''}## Next step
 
 This snapshot works at industry level. To have it drawn against your own bill of materials and suppliers, with the evidence recorded, see the ${FOLLOW_ON.name}: ${absoluteUrl(FOLLOW_ON.href)}
 `
