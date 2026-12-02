@@ -90,11 +90,13 @@ describe('supply chain mapper scoring', () => {
     }
   })
 
-  it('leads with ASML and its optics and laser suppliers under an EUV constraint, whatever the profile', () => {
+  it('leads with ASML and Zeiss under an EUV constraint whatever the profile, and TRUMPF is third for the recording profile', () => {
     for (const profile of everyProfile()) {
-      const top3 = ids(getTopExposureNodes(profile, 'euv-constraint', 3)).sort()
-      expect(top3, JSON.stringify(profile)).toEqual(['asml-veldhoven', 'trumpf-germany', 'zeiss-oberkochen'])
+      const top2 = ids(getTopExposureNodes(profile, 'euv-constraint', 2))
+      expect(top2, JSON.stringify(profile)).toEqual(['asml-veldhoven', 'zeiss-oberkochen'])
     }
+    const recording: ExposureProfile = { industry: 'ai-infrastructure', chipExposure: 'ai-accelerators', sourcingFlexibility: 'single-source', geography: 'europe' }
+    expect(ids(getTopExposureNodes(recording, 'euv-constraint', 3))).toEqual(['asml-veldhoven', 'zeiss-oberkochen', 'trumpf-germany'])
   })
 
   it('puts the export-control targets first under export-control escalation', () => {
@@ -226,16 +228,18 @@ describe('supply chain mapper sourced content', () => {
   const REWRITTEN = [
     'tsmc-hsinchu', 'tsmc-tainan', 'tsmc-arizona', 'tsmc-cowos', 'samsung-pyeongtaek', 'sk-hynix-icheon',
     'micron-hiroshima', 'hbm-korea', 'abf-substrates-japan', 'ibiden', 'amkor-arizona',
-    'other-nvidia-substrate-makers', 'asml-veldhoven', 'zeiss-oberkochen', 'nvidia-santaclara',
+    'other-nvidia-substrate-makers', 'asml-veldhoven', 'zeiss-oberkochen', 'nvidia-santaclara', 'trumpf-germany',
   ]
   const node = (id: string) => SUPPLY_CHAIN_NODES.find(n => n.id === id)!
   const edge = (from: string, to: string) => SUPPLY_CHAIN_CONNECTIONS.some(c => c.from === from && c.to === to)
 
   it('stamps every rewritten node with the same review date, and leaves the others on theirs', () => {
-    const dates = new Set(REWRITTEN.map(id => node(id).lastReviewed))
+    // TRUMPF was checked and rewritten a day later and carries its own date.
+    const dates = new Set(REWRITTEN.filter(id => id !== 'trumpf-germany').map(id => node(id).lastReviewed))
     expect([...dates]).toEqual(['2026-12-01'])
+    expect(node('trumpf-germany').lastReviewed).toBe('2026-12-02')
     for (const n of SUPPLY_CHAIN_NODES) {
-      if (!REWRITTEN.includes(n.id)) expect(n.lastReviewed, n.id).not.toBe('2026-12-01')
+      if (!REWRITTEN.includes(n.id)) expect(n.lastReviewed, n.id).toBe('2026-05-11')
     }
   })
 
@@ -245,7 +249,7 @@ describe('supply chain mapper sourced content', () => {
       'micron-hiroshima>nvidia-santaclara', 'tsmc-cowos>nvidia-santaclara', 'tsmc-arizona>tsmc-cowos',
       'tsmc-hsinchu>tsmc-cowos', 'tsmc-arizona>nvidia-santaclara', 'zeiss-oberkochen>asml-veldhoven',
       'ibiden>nvidia-santaclara', 'other-nvidia-substrate-makers>nvidia-santaclara',
-      'hbm-korea>tsmc-cowos', 'asml-veldhoven>sk-hynix-icheon', 'amkor-arizona>nvidia-santaclara',
+      'hbm-korea>tsmc-cowos', 'asml-veldhoven>sk-hynix-icheon', 'trumpf-germany>asml-veldhoven', 'amkor-arizona>nvidia-santaclara',
     ].sort()
     expect(SUPPLY_CHAIN_CONNECTIONS.map(c => `${c.from}>${c.to}`).sort()).toEqual(allowed)
   })
@@ -302,5 +306,6 @@ describe('supply chain mapper sourced content', () => {
     expect(text('sk-hynix-icheon')).not.toMatch(/28% of global DRAM/)
     expect(text('abf-substrates-japan')).not.toMatch(/30% ABF|price rise/)
     expect(text('tsmc-arizona')).not.toMatch(/4 December|groundbreaking/)
+    expect(text('trumpf-germany')).not.toMatch(/Sole supplier|100% of EUV|impossible without/)
   })
 })

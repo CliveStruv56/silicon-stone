@@ -238,6 +238,7 @@ const SRC = {
   micronRemarks: { publisher: 'Micron Technology', title: 'Fiscal Q4 2026 prepared remarks', date: '2026-09-30', url: 'https://s25.q4cdn.com/621799436/files/doc_financials/2026/q4/Q4-FY26-Prepared-Remarks.pdf' },
   micron10k: { publisher: 'Micron Technology', title: 'Form 10-K for the fiscal year ended 3 September 2026, Item 2 Properties', date: '2026-10-09', url: 'https://www.sec.gov/Archives/edgar/data/723125/000072312526000023/mu-20260903.htm' },
   asmlAnnualReport: { publisher: 'ASML Holding N.V.', title: 'Annual Report 2025 (IFRS)', date: '2026-02-25', url: 'https://ourbrand.asml.com/m/6ea363f69344ebd4/original/asml-2025-annual-report-based-on-ifrs.pdf' },
+  trumpfAsmlAward: { publisher: 'TRUMPF', title: 'ASML honors TRUMPF for new EUV laser', date: '2025-10-24', url: 'https://www.trumpf.com/en_US/newsroom/global-press-releases/press-release-detail-page/release/asml-honors-trumpf-for-new-euv-laser-9838/' },
   asmlLithographyPage: { publisher: 'ASML', title: 'Lithography principles page', date: '2026', url: 'https://www.asml.com/en/technology/lithography-principles/light-and-lasers' },
   zeissEuv: { publisher: 'ZEISS Semiconductor Manufacturing Technology', title: 'Extremely precise, extremely successful: 30 years of EUV lithography optics at ZEISS SMT', date: '2025-04-01', url: 'https://www.zeiss.com/semiconductor-manufacturing-technology/news-and-events/smt-press-releases/2025/euv-30-years.html' },
   ajinomotoStories: { publisher: 'Ajinomoto', title: 'Stories page on ABF', date: '2026-03', url: 'https://www.ajinomoto.com/stories/the-ajinomoto-groups-unexpected-role-in-semiconductor-manufacturing-the-insulating-film-abf-born-from-aminoscience' },
@@ -591,7 +592,7 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
     impact: 'A fab that needs EUV tools depends on this one maker for them.',
     marketShare: 'ASML: currently the world’s only manufacturer of EUV lithography systems (ASML’s own statement).',
     country: 'Netherlands',
-    dependencies: ['zeiss-oberkochen'],
+    dependencies: ['zeiss-oberkochen', 'trumpf-germany'],
     riskProfile: { exposure: 10, substitutability: 10, leadTime: 10, geopolitical: 7 },
     leadTime: 'No lead time is given here. One supply limit that ASML names sits upstream, at Zeiss (see the Zeiss panel).',
     substitutability: 'ASML says it is currently the only EUV maker, so within EUV there is no second maker in ASML’s own account. Mature-node products that do not need EUV are a separate question.',
@@ -683,23 +684,41 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
   },
   {
     id: 'trumpf-germany',
-    name: 'TRUMPF Lasers',
-    coordinates: [9.1770, 48.7758],
+    name: 'TRUMPF (Ditzingen)',
+    // Ditzingen headquarters address point (Johann-Maus-Straße 2, 71254 Ditzingen) from OpenStreetMap/Nominatim.
+    coordinates: [9.0699, 48.8186],
     type: 'Equipment',
     risk: 'High',
-    details: 'Sole supplier of EUV light source lasers for ASML.',
-    impact: 'EUV system production impossible without TRUMPF lasers.',
-    marketShare: '100% of EUV lasers',
+    details:
+      'TRUMPF says the laser pulse that turns tin droplets into the plasma that gives off extreme ultraviolet (EUV) light comes from a CO2 laser system it developed, the TRUMPF Laser Amplifier. It says ASML served as integrator, delivering the droplet components and the scanner, and that the EUV optics were by Zeiss. ASML’s annual report refers to the CO2 drive laser in its EUV systems.\n\n' +
+      'TRUMPF says it produces CO2 lasers at its headquarters in Ditzingen, Germany, and its 2025/26 fiscal-year page shows a high-performance EUV laser for ASML lithography systems being assembled there.\n\n' +
+      'On 24 October 2025 TRUMPF said ASML had given it a Supplier Award for a new EUV high-energy laser, with series production scheduled to begin in 2026 and the first lasers scheduled for delivery to ASML in 2026. The release describes a “close and exclusive partnership with ASML”.',
+    impact: 'The laser pulse that creates the EUV light in ASML’s machines comes from a TRUMPF CO2 laser system, and TRUMPF assembles EUV lasers for ASML in Ditzingen, Germany (TRUMPF’s statements).',
     country: 'Germany',
-    riskProfile: { exposure: 9, substitutability: 10, leadTime: 10, geopolitical: 3 },
-    leadTime: 'EUV light-source production is a specialist bottleneck with long engineering cycles.',
-    substitutability: 'Very low; EUV systems depend on specialised laser subsystems.',
-    mitigationOptions: ['Include EUV subsystems in board-level risk narrative', 'Track laser supplier capacity and ASML install targets', 'Plan for tool delivery slippage'],
-    supplierQuestions: ['Are supplier forecasts dependent on new EUV tools?', 'What lead-time assumptions are baked into capacity plans?', 'Which products can run on installed capacity only?'],
-    signalsToWatch: ['TRUMPF laser production updates', 'ASML lead-time commentary', 'High-NA EUV ramp news'],
-    evidence: [SOURCE_DELOITTE, SOURCE_OECD_2025],
-    lastReviewed: MAPPER_DATA_REVIEWED,
-    confidence: 'High',
+    riskProfile: { exposure: 9, substitutability: 9, leadTime: 10, geopolitical: 3 },
+    leadTime: 'No lead time is given here. TRUMPF scheduled series production of its new EUV laser for 2026 (October 2025).',
+    substitutability: 'TRUMPF calls its CO2 laser system one-of-a-kind. This panel names no other source, and none of the sources it cites says TRUMPF is ASML’s only supplier.',
+    mitigationOptions: [
+      'Treat EUV tool supply as depending on ASML’s own suppliers as well as ASML.',
+      'Avoid assuming that diversifying foundries removes exposure to EUV tools.',
+    ],
+    supplierQuestions: ['Does our supplier’s capacity plan rely on new EUV tool installs?'],
+    signalsToWatch: [
+      'Whether TRUMPF’s new EUV laser reached series production and delivery in 2026, as scheduled.',
+      'ASML’s statements on its EUV light source and drive laser.',
+    ],
+    claimSources: [
+      { claim: 'ASML’s annual report refers to the CO2 drive laser in its EUV systems', ...SRC.asmlAnnualReport },
+      { claim: 'On 24 October 2025 TRUMPF said ASML had given it a Supplier Award for a new EUV high-energy laser, with series production scheduled to begin in 2026 and the first lasers scheduled for delivery to ASML in 2026', ...SRC.trumpfAsmlAward },
+      { claim: 'The release describes a “close and exclusive partnership with ASML”', ...SRC.trumpfAsmlAward },
+    ],
+    evidence: [
+      { label: 'TRUMPF, “Generation of EUV radiation” (undated page, read 2 December 2026)', url: 'https://www.trumpf.com/en_GB/solutions/applications/euv-lithography/' },
+      { label: 'TRUMPF, “Companies at location Ditzingen” (undated page)', url: 'https://www.trumpf.com/en_INT/company/profile/locations/site/ditzingen' },
+      { label: 'TRUMPF, “TRUMPF 2025/26 Fiscal Year”', url: 'https://www.trumpf.com/en_INT/newsroom/fiscal-year-figures-2025-26' },
+    ],
+    lastReviewed: '2026-12-02',
+    confidence: 'Medium',
     affects: ['ai-accelerators', 'consumer-devices', 'networking'],
   },
 
@@ -1019,7 +1038,7 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
 // --- Supply Chain Connections ---
 
 export const SUPPLY_CHAIN_CONNECTIONS: SupplyChainConnection[] = [
-  // Only links a verified row backs (node-content spec, section 9: L1 to L11,
+  // Only links a verified row backs (node-content spec, section 9, plus the TRUMPF edge E-1: L1 to L11,
   // L13, L15, L16). The page shows no connection labels, so each line has to be
   // true as a bare "supplies"; where a date or a plan matters it is in the
   // node's name or panel text. Links with no row were removed, not relabelled,
@@ -1049,6 +1068,7 @@ export const SUPPLY_CHAIN_CONNECTIONS: SupplyChainConnection[] = [
 
   // Equipment
   { from: 'zeiss-oberkochen', to: 'asml-veldhoven', type: 'equipment', label: 'Optics; Zeiss calls its EUV optics a crucial part of ASML’s EUV systems' },
+  { from: 'trumpf-germany', to: 'asml-veldhoven', type: 'equipment', label: 'CO2 laser for ASML’s EUV systems (TRUMPF’s statements)' },
   { from: 'asml-veldhoven', to: 'sk-hynix-icheon', type: 'equipment', label: 'High NA EUV system assembled at M16, Icheon (SK hynix, September 2025)' },
 ]
 
@@ -1400,7 +1420,7 @@ export const SUPPLY_CHAIN_SCENARIOS: SupplyChainScenario[] = [
     nodePressure: {
       'asml-veldhoven': 10,
       'zeiss-oberkochen': 10,
-      'trumpf-germany': 10,
+      'trumpf-germany': 9, // director's call, 2 Dec 2026: no sole-supplier statement behind it, unlike ASML and Zeiss
       'tsmc-hsinchu': 6,
       'tsmc-tainan': 6,
       'samsung-pyeongtaek': 5,
