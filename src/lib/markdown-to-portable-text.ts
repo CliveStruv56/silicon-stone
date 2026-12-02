@@ -1,4 +1,5 @@
 import crypto from 'crypto'
+import { normaliseForMatch } from './article-scaffolding'
 
 function key() {
   return crypto.randomUUID().slice(0, 8)
@@ -8,61 +9,138 @@ function span(text: string, marks: string[] = []) {
   return { _type: 'span', _key: key(), text, marks }
 }
 
-// House style requires the authored markdown *file* to open with
+// Authoring furniture: a markdown article file used to open with
 // `# Title` → `**Subject Line:**` → `**Preview Text:**` → `## Article`
-// (.agent/rules/style/house-style.md). That furniture addresses the newsletter,
-// not the reader: the article page renders the title itself and has no use for
-// the subject/preview lines, so it must never reach the Sanity body. The legacy
-// file-sync path stripped it (scripts/sync-content.ts); this is the same job for
-// the generator path.
+// (.agent/rules/style/house-style.md before 28 November 2026). That furniture
+// addresses the newsletter, not the reader: the page renders the title itself,
+// and the subject line and preview text belong in their own Sanity fields. Since
+// 28 November house style puts them in YAML front matter instead; this reads
+// both forms, so older files and a model that keeps the old habit still land
+// their values in the right fields and nothing in the body.
 //
-// Only the run at the head of the document is considered — a paragraph further
-// down that happens to open "Preview text:" is left alone.
-const PREAMBLE_META = /^\s*(?:\*\*)?\s*(?:subject line|preview text)\s*(?:\*\*)?\s*:/i
-const PREAMBLE_ARTICLE_HEADING = /^\s*#{2,3}\s*article\s*$/i
+// Anywhere in the body, not only at its head (Clive, 28 November 2026). The old
+// head-only strip stopped at the first line it did not recognise, and on the
+// BIS Briefing that was a headline differing from the title by one mark — so
+// all four pieces of furniture went live. The page, the publish preflight and
+// the write guard share the same judgement in src/lib/article-scaffolding.ts.
+const PREAMBLE_META = /^\s*(?:\*\*)?\s*(subject line|preview text)\s*(?:\*\*)?\s*:\s*(?:\*\*)?\s*(.*)$/i
+const HEADING = /^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$/
+const BOLD_ONLY = /^\s*\*\*(.+?)\*\*\s*$/
 
-function normaliseHeading(value: string): string {
-  return value
-    .trim()
-    .toLowerCase()
-    .replace(/[*_`]/g, '')
-    .replace(/[:\s]+$/, '')
+const FRONT_MATTER_KEYS: Record<string, keyof Omit<AuthoringFurniture, 'body'>> = {
+  title: 'title',
+  subjectline: 'subjectLine',
+  subject_line: 'subjectLine',
+  'subject line': 'subjectLine',
+  previewtext: 'previewText',
+  preview_text: 'previewText',
+  'preview text': 'previewText',
+}
+
+export type AuthoringFurniture = {
+  /** The markdown with every piece of furniture removed. */
+  body: string
+  title?: string
+  subjectLine?: string
+  previewText?: string
+}
+
+function unquote(value: string): string {
+  const v = value.trim()
+  return /^(["'“‘]).*(["'”’])$/.test(v) ? v.slice(1, -1).trim() : v
+}
+
+function cleanValue(value: string): string {
+  return unquote(value.replace(/\*\*/g, '').trim())
 }
 
 /**
- * Drop authoring/newsletter furniture from the head of an article's markdown.
- * The leading `# Heading` is removed only when it duplicates `title`, so a body
- * that legitimately opens on a different h1 is preserved.
+ * Leading YAML front matter, when it carries at least one furniture key. A
+ * leading `---` without one is a horizontal rule, and is left alone.
  */
-export function stripAuthoringPreamble(markdown: string, title?: string): string {
-  if (!markdown) return markdown
-
-  const lines = markdown.split('\n')
-  const wantedTitle = title ? normaliseHeading(title) : ''
-  let cut = 0
-
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]
-
-    if (line.trim() === '') {
-      cut = i + 1
-      continue
-    }
-    if (PREAMBLE_META.test(line) || PREAMBLE_ARTICLE_HEADING.test(line)) {
-      cut = i + 1
-      continue
-    }
-
-    const heading = line.match(/^\s*#\s+(.*)$/)
-    if (heading && wantedTitle && normaliseHeading(heading[1]) === wantedTitle) {
-      cut = i + 1
-      continue
-    }
-
-    break
+function readFrontMatter(lines: string[]): { end: number; values: Omit<AuthoringFurniture, 'body'> } | null {
+  let first = 0
+  while (first < lines.length && lines[first].trim() === '') first++
+  if (lines[first]?.trim() !== '---') return null
+  const close = lines.findIndex((line, i) => i > first && line.trim() === '---')
+  if (close === -1) return null
+  const values: Omit<AuthoringFurniture, 'body'> = {}
+  let known = false
+  for (const line of lines.slice(first + 1, close)) {
+    const m = line.match(/^\s*([A-Za-z_ ]+?)\s*:\s*(.*)$/)
+    const field = m ? FRONT_MATTER_KEYS[m[1].toLowerCase()] : undefined
+    if (!m || !field) continue
+    known = true
+    const value = cleanValue(m[2])
+    if (value && !values[field]) values[field] = value
   }
+  return known ? { end: close + 1, values } : null
+}
 
-  return cut > 0 ? lines.slice(cut).join('\n') : markdown
+function normaliseHeading(value: string): string {
+  return normaliseForMatch(value.replace(/[*_`]/g, ''))
+}
+
+/**
+ * Split an authored markdown article into its body and its furniture.
+ *
+ * Removed wherever it appears: front matter, `Subject Line:` and
+ * `Preview Text:` lines (bold or not), a heading or bold line reading
+ * "Article", and a heading, bold line or one-line paragraph that repeats the
+ * title (compared on its words, so punctuation differences do not save it).
+ * The first value of each field wins; front matter beats an in-body line.
+ */
+export function extractAuthoringFurniture(markdown: string, title?: string): AuthoringFurniture {
+  if (!markdown) return { body: markdown }
+
+  let lines = markdown.split('\n')
+  const front = readFrontMatter(lines)
+  const found: Omit<AuthoringFurniture, 'body'> = { ...(front?.values ?? {}) }
+  if (front) lines = lines.slice(front.end)
+
+  const wantedTitle = normaliseHeading(title || found.title || '')
+  let removed = Boolean(front)
+  const kept: string[] = []
+
+  lines.forEach((line, i) => {
+    const meta = line.match(PREAMBLE_META)
+    if (meta) {
+      const field = meta[1].toLowerCase() === 'subject line' ? 'subjectLine' : 'previewText'
+      const value = cleanValue(meta[2])
+      if (value && !found[field]) found[field] = value
+      removed = true
+      return
+    }
+
+    const heading = line.match(HEADING)?.[1] ?? line.match(BOLD_ONLY)?.[1]
+    const loneLine =
+      line.trim() !== '' &&
+      (lines[i - 1] ?? '').trim() === '' &&
+      (lines[i + 1] ?? '').trim() === ''
+    const candidate = heading ?? (loneLine ? line : undefined)
+    if (candidate !== undefined) {
+      const norm = normaliseHeading(candidate)
+      if ((heading !== undefined && norm === 'article') || (wantedTitle && norm === wantedTitle)) {
+        removed = true
+        return
+      }
+    }
+
+    kept.push(line)
+  })
+
+  if (!removed) return { body: markdown, ...found }
+
+  const body = kept
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .replace(/^(?:[ \t]*\n)+/, '')
+  return { body, ...found }
+}
+
+/** The body alone. Kept for the callers that want only that. */
+export function stripAuthoringPreamble(markdown: string, title?: string): string {
+  return extractAuthoringFurniture(markdown, title).body
 }
 
 export function markdownToPortableText(markdown: string): unknown[] {

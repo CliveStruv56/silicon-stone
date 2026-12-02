@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { markdownToPortableText, stripAuthoringPreamble } from './markdown-to-portable-text'
+import {
+  extractAuthoringFurniture,
+  markdownToPortableText,
+  stripAuthoringPreamble,
+} from './markdown-to-portable-text'
+import { findScaffolding } from './article-scaffolding'
 
 type Block = {
   _type: string
@@ -111,18 +116,20 @@ describe('stripAuthoringPreamble', () => {
     expect(stripAuthoringPreamble(markdown, TITLE)).toBe(markdown)
   })
 
-  it('only strips at the head — a later "Preview Text:" paragraph survives', () => {
+  // Inverted 28 November 2026 (Clive: leftover scaffolding blocks publication,
+  // and the strip runs anywhere). This test used to assert the opposite.
+  it('strips a "Preview Text:" paragraph wherever it sits', () => {
     const markdown = [
       `# ${TITLE}`,
       '',
       'Opening paragraph.',
       '',
-      '**Preview Text:** quoted here as evidence, not as furniture.',
+      '**Preview Text:** left behind by the voice pass.',
+      '',
+      'Closing paragraph.',
     ].join('\n')
 
-    expect(stripAuthoringPreamble(markdown, TITLE)).toBe(
-      ['Opening paragraph.', '', '**Preview Text:** quoted here as evidence, not as furniture.'].join('\n')
-    )
+    expect(stripAuthoringPreamble(markdown, TITLE)).toBe(['Opening paragraph.', '', 'Closing paragraph.'].join('\n'))
   })
 
   it('strips the preamble without a title and tolerates unbolded labels', () => {
@@ -130,8 +137,108 @@ describe('stripAuthoringPreamble', () => {
     expect(stripAuthoringPreamble(markdown)).toBe('Real body.')
   })
 
-  it('does not remove an "Article" heading once the prose has started', () => {
+  // Inverted 28 November 2026, as above.
+  it('removes an "Article" heading after the prose has started', () => {
     const markdown = 'Opening paragraph.\n\n## Article\n\nMore.'
+    expect(stripAuthoringPreamble(markdown, TITLE)).toBe('Opening paragraph.\n\nMore.')
+  })
+
+  it('removes a headline that differs from the title only in punctuation, so the rest is stripped too', () => {
+    // The live BIS Briefing: the body h1 read "Loophole. What" where the title
+    // read "Loophole: What", and the head-only strip stopped right there.
+    const title = 'BIS Closes the Remote-Access Loophole: What Data-Centre Operators Must Do'
+    const markdown = [
+      '# BIS Closes the Remote-Access Loophole. What Data-Centre Operators Must Do',
+      '',
+      'Subject Line: The new rule makes compute access the controlled act.',
+      '',
+      'Preview Text: RIN 0694-AK50 applies now.',
+      '',
+      '## Article',
+      '',
+      'Executive Summary',
+    ].join('\n')
+    const out = extractAuthoringFurniture(markdown, title)
+    expect(out.body).toBe('Executive Summary')
+    expect(out.subjectLine).toBe('The new rule makes compute access the controlled act.')
+    expect(out.previewText).toBe('RIN 0694-AK50 applies now.')
+  })
+
+  it('keeps a heading that merely contains the word Article', () => {
+    const markdown = 'Intro.\n\n## Article 50 and the deployer\n\nBody.'
     expect(stripAuthoringPreamble(markdown, TITLE)).toBe(markdown)
+  })
+
+  it('keeps a paragraph that quotes a subject line mid-sentence', () => {
+    const markdown = 'The email went out with the subject line: "Final notice".'
+    expect(stripAuthoringPreamble(markdown, TITLE)).toBe(markdown)
+  })
+})
+
+describe('extractAuthoringFurniture', () => {
+  const TITLE = 'The Same Money, Counted Three Times'
+
+  it('reads the front matter house style now asks for, and leaves the body alone', () => {
+    const markdown = [
+      '---',
+      `title: "${TITLE}"`,
+      'subjectLine: The AI financing loop hiding in plain sight.',
+      'previewText: Nvidia reportedly standing behind OpenAI’s debt.',
+      '---',
+      '',
+      'Nvidia is reportedly in talks to guarantee $250 billion.',
+    ].join('\n')
+    expect(extractAuthoringFurniture(markdown)).toEqual({
+      body: 'Nvidia is reportedly in talks to guarantee $250 billion.',
+      title: TITLE,
+      subjectLine: 'The AI financing loop hiding in plain sight.',
+      previewText: 'Nvidia reportedly standing behind OpenAI’s debt.',
+    })
+  })
+
+  it('reads the legacy bold lines into the same fields', () => {
+    const markdown = `# ${TITLE}\n\n**Subject Line:** One.\n\n**Preview Text:** Two.\n\n## Article\n\nBody.`
+    expect(extractAuthoringFurniture(markdown, TITLE)).toEqual({
+      body: 'Body.',
+      subjectLine: 'One.',
+      previewText: 'Two.',
+    })
+  })
+
+  it('prefers front matter over a stray line in the body', () => {
+    const markdown = '---\nsubjectLine: From front matter\n---\n\nBody.\n\nSubject Line: Stray\n'
+    const out = extractAuthoringFurniture(markdown)
+    expect(out.subjectLine).toBe('From front matter')
+    expect(out.body.trim()).toBe('Body.')
+  })
+
+  it('treats a leading rule with no furniture keys as a rule, not front matter', () => {
+    const markdown = '---\n\nBody.\n\n---\n\nMore.'
+    expect(extractAuthoringFurniture(markdown).body).toBe(markdown)
+  })
+
+  it('removes a one-line paragraph that repeats the title', () => {
+    expect(stripAuthoringPreamble(`Intro.\n\n${TITLE}\n\nBody.`, TITLE)).toBe('Intro.\n\nBody.')
+  })
+
+  it('leaves nothing for the scaffolding guard to find once converted', () => {
+    const markdown = [
+      `# ${TITLE}`,
+      '',
+      '**Subject Line:** One.',
+      '',
+      '## Article',
+      '',
+      'Body opens.',
+      '',
+      '**Preview Text:** Two.',
+      '',
+      `## ${TITLE.toUpperCase()}`,
+      '',
+      'Body closes.',
+    ].join('\n')
+    const body = markdownToPortableText(stripAuthoringPreamble(markdown, TITLE))
+    expect(findScaffolding({ title: TITLE, body })).toEqual([])
+    expect(body).toHaveLength(2)
   })
 })

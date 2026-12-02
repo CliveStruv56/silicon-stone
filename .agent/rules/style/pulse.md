@@ -17,7 +17,7 @@ updated: 2026-05-29
 ## Length & structure
 
 - **Target length:** `100–140 words` (a genuine 30-second scan).
-- **Structure:** Snappy title, subject line, preview text, and a single-paragraph body stating what shifted, why it matters, and a single watchpoint.
+- **Structure:** Snappy title, subject line and preview text (front matter, never in the body), then a single-paragraph body stating what shifted, why it matters, and a single watchpoint, closing on the Stone Truth (last, per ruling 6).
 
 ## Tone & depth
 

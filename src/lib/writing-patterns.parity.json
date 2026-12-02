@@ -1,0 +1,232 @@
+{
+  "about": "Sample texts and the numbers deslop.py (profile analysis) finds in them. Regenerate the expected values with scripts/writing-patterns-parity.py.",
+  "samples": [
+    {
+      "name": "handover shape 1: not X. It is Y",
+      "text": "The cause is not demand alone. It is wafer physics. Supply follows the fabs.",
+      "expected": {
+        "words": 14,
+        "dashes": 0,
+        "dashOver": false,
+        "contrasts": [
+          "is not demand alone. It is"
+        ],
+        "contrastAllowance": 0
+      }
+    },
+    {
+      "name": "handover shape 2: not X — it is Y",
+      "text": "The industry is not short of money — it is short of wafers, and the wafers take years.",
+      "expected": {
+        "words": 18,
+        "dashes": 1,
+        "dashOver": false,
+        "contrasts": [
+          "is not short of money — it is"
+        ],
+        "contrastAllowance": 0
+      }
+    },
+    {
+      "name": "handover shape 3: X, not Y",
+      "text": "Treat the figure as an exposure metric, not a loss estimate. That is how the filing frames it.",
+      "expected": {
+        "words": 18,
+        "dashes": 0,
+        "dashOver": false,
+        "contrasts": [
+          ", not a"
+        ],
+        "contrastAllowance": 0
+      }
+    },
+    {
+      "name": "repeated verb: does not X. It Xs",
+      "text": "It does not compete for chips. It competes for wafers. Nobody has said so in public.",
+      "expected": {
+        "words": 16,
+        "dashes": 0,
+        "dashOver": false,
+        "contrasts": [
+          "does not compete for chips. It competes"
+        ],
+        "contrastAllowance": 0
+      }
+    },
+    {
+      "name": "set phrases left alone",
+      "text": "The rule is not yet in force, not least because the comment window is open. It is, not surprisingly, contested. Prices rose, not until March.",
+      "expected": {
+        "words": 25,
+        "dashes": 0,
+        "dashOver": false,
+        "contrasts": [
+          "is not yet in force, not least because the comment window is open. It is"
+        ],
+        "contrastAllowance": 0
+      }
+    },
+    {
+      "name": "just/only forms excluded",
+      "text": "This is not just a chip story. It is also a power story.",
+      "expected": {
+        "words": 13,
+        "dashes": 0,
+        "dashOver": false,
+        "contrasts": [],
+        "contrastAllowance": 0
+      }
+    },
+    {
+      "name": "every excluded set phrase after \"not\"",
+      "text": "Prices rose, not necessarily for good. Supply held, not all of it. The rule came, not always on time. It passed — not unlike the last one. Demand rose, not even slowly. Costs fell, not to mention fees. Output grew, not only in Asia. Stocks fell, not surprisingly. Talks ran, not until June. It is law, not yet in force. Many objected, not least the banks.",
+      "expected": {
+        "words": 66,
+        "dashes": 1,
+        "dashOver": false,
+        "contrasts": [],
+        "contrastAllowance": 0
+      }
+    },
+    {
+      "name": "quoted contrast is skipped",
+      "text": "The minister said the rule “is a safeguard, not a ban” and left it there. Others disagree.",
+      "expected": {
+        "words": 17,
+        "dashes": 0,
+        "dashOver": false,
+        "contrasts": [],
+        "contrastAllowance": 0
+      }
+    },
+    {
+      "name": "straight-quoted contrast is skipped",
+      "text": "He called it \"a pause, not a stop\" before the vote. The vote went ahead.",
+      "expected": {
+        "words": 15,
+        "dashes": 0,
+        "dashOver": false,
+        "contrasts": [],
+        "contrastAllowance": 0
+      }
+    },
+    {
+      "name": "range en dashes are not dashes",
+      "text": "Capacity for 2027–28 is sold out. Prices of $309–$311 million were quoted. The window runs 2026–2030.",
+      "expected": {
+        "words": 16,
+        "dashes": 0,
+        "dashOver": false,
+        "contrasts": [],
+        "contrastAllowance": 0
+      }
+    },
+    {
+      "name": "spaced en dash counts",
+      "text": "Capacity is sold out – all of it – until 2028 – or so the suppliers say.",
+      "expected": {
+        "words": 17,
+        "dashes": 3,
+        "dashOver": true,
+        "contrasts": [],
+        "contrastAllowance": 0
+      }
+    },
+    {
+      "name": "dash-heavy short text",
+      "text": "The rule — published on Tuesday — reaches every operator — wherever they sit — and every server — whoever owns it. That is new.",
+      "expected": {
+        "words": 25,
+        "dashes": 5,
+        "dashOver": true,
+        "contrasts": [],
+        "contrastAllowance": 0
+      }
+    },
+    {
+      "name": "two dashes stay under the floor of three",
+      "text": "The rule — published on Tuesday — reaches every operator.",
+      "expected": {
+        "words": 10,
+        "dashes": 2,
+        "dashOver": false,
+        "contrasts": [],
+        "contrastAllowance": 0
+      }
+    },
+    {
+      "name": "curly apostrophe folds to plain",
+      "text": "The cause isn’t demand. It’s wafer physics, and that isn’t changing — it’s getting worse.",
+      "expected": {
+        "words": 15,
+        "dashes": 1,
+        "dashOver": false,
+        "contrasts": [],
+        "contrastAllowance": 0
+      }
+    },
+    {
+      "name": "non-breaking space and hyphen fold",
+      "text": "A rule is not a guideline. It is binding, not‑optional.",
+      "expected": {
+        "words": 10,
+        "dashes": 0,
+        "dashOver": false,
+        "contrasts": [
+          "is not a guideline. It is"
+        ],
+        "contrastAllowance": 0
+      }
+    },
+    {
+      "name": "semicolon form",
+      "text": "The risk is not hypothetical; it is structural. Plan for it.",
+      "expected": {
+        "words": 11,
+        "dashes": 0,
+        "dashOver": false,
+        "contrasts": [
+          "is not hypothetical; it is"
+        ],
+        "contrastAllowance": 0
+      }
+    },
+    {
+      "name": "published: America’s Chip Rule (target)",
+      "text": " . What changed on 19 November . \nOn 16 November the US Bureau of Industry and Security (BIS) released a rule titled “Addressing Remote Access to Advanced Semiconductors” (Regulation Identifier Number 0694-AK50). Published in the Federal Register on 19 November 2026, it took effect the same day. It is an interim final rule: law in force, open for comment until 19 January 2027.\nBIS’s press release says the rule is designed so that existing restrictions “cannot be circumvented through remote computing arrangements involving data centers in third countries.”\nLast week’s Stone Briefing, Britain’s Data-Centre Queue: Who Connects First?, was about who gets power. This one is about who a data centre may serve.\n . The worldwide test . \nThe core is new section 744.24 of the US export rules. It requires a licence when there is “knowledge” that advanced chips, or the computers and servers that contain them, are destined to a data centre anywhere in the world that provides, or will provide, more than 12,000,000 of aggregate total processing performance (TPP) to companies headquartered in Macau or Country Group D:5 (a US list of arms-embargoed countries that includes China, Russia, Iran and North Korea), or whose ultimate parent is. Indonesia, Malaysia, Singapore, Brazil and Thailand are not in D:5; they face the separate licence set out below. BIS’s text speaks of “the People’s Republic of China (PRC), or other Country Group D:5 headquartered entities”. Linked data centres count together, including digitally linked ones.\nThe test has no exclusion for US-headquartered companies. Its only carve-outs are a 90-day transition for existing providers and, in the rule’s text, compute supplied solely to a “commercial recommender system”, with reporting. Data centres already providing significant compute to such companies before publication must obtain a licence within 90 days to keep doing so, “or face future export restrictions”. By our count (S&S calculation: effective date plus 90 days), that deadline is 17 February 2027.\nIf a data centre starts serving such companies after its chips were exported, the owner, the operator or the party making the transfer must obtain a licence, and the prohibition binds later holders even if they were not party to the original export.\nTo show it lacks “knowledge”, an exporter will be expected to obtain, and be able to provide, information from the foreign data centre about that centre’s know-your-customer checks, including on direct or indirect ownership or control from Macau or D:5. A data centre that declines, or is unable, to provide it is a red flag that presumptively gives the exporter “knowledge” unless resolved first. Anyone shipping these items on or after 19 November 2026 without any BIS authorisation (because they lack “knowledge” of a prohibited end use and no other licence requirement applies) must tell the recipient that BIS authorisation is needed if the items will be used above the threshold for such companies, and that the transferor, such as the data centre operator, must follow the know-your-customer guidance.\n . Five countries, and one exclusion . \nThe rule also adds a licence requirement for the same chips and servers going to or within Indonesia, Malaysia, Singapore, Brazil and Thailand, which BIS describes as countries that present “a higher-than-normal risk of diversion”. Applications are reviewed case by case.\nThis licence does not apply where the ultimate consignee or end user is headquartered in the United States, or its ultimate parent is, provided the exporter (or reexporter or transferor) files monthly reports to BIS under new section 743.10. That exclusion covers the five-country licence only.\nThe law firm Latham & Watkins reads it the same way: the rule “does not appear to directly regulate data centers located in the United States”, but “does, however, reach data centers outside the United States that US-headquartered companies own or operate”. Companies headquartered outside the US, “including those in close allied countries, get no comparable exclusion.”\n . What BIS says is not new . \nBy our search of the Federal Register text, “remote” appears in the rule’s title and preamble but nowhere in its regulatory text. The control attaches to shipments and transfers of chips to data centres, judged by who they serve (our reading). Starting to serve D:5 companies after the chips arrive still needs a licence.\nBIS calls the control “a logical extension of existing controls”. It says the “for an entity” end-use control from its October 2023 rule “is not, and has never been” limited to direct exports to D:5 or Macau entities, and extends to exports on their behalf, for example where such an entity is “the exclusive or primary (greater than 50 percent of total compute) remote end user” of a data centre’s capacity.\nIn October 2023, answering a comment that cloud access could be used to bypass its October 2022 supercomputer controls, BIS said it “continues to evaluate how it may approach this through a regulatory response”. Our reading: Washington named the cloud route three years ago and has now written a rule around it. We treat BIS’s claim that the older control always reached this case as BIS’s view, not settled fact.\nIt also formally rescinds the regulations implementing the Biden-era AI Diffusion Rule of January 2025, which BIS says “has never been enforced”.\n . What it means in Europe . \nAs at 19 November 2026, no UK or EU member state appears in Country Group D, and none is among the five new licence countries. So UK and EU sites face no new destination licence (our reading).\nThe data-centre test still applies “to or within any destination worldwide”. A UK or EU data centre that serves companies headquartered in D:5 above the threshold falls under it, and its chip suppliers are expected to ask about its customers (our reading).\nFor data-centre operators in the five countries, the US exclusion matters more. Shipments there for a US-headquartered or US-owned consignee or end user (one whose ultimate parent is headquartered in the United States) can be excluded from the five-country licence if the exporter reports them monthly; European companies get no comparable exclusion. Our reading: this is where security policy starts to shape who wins data-centre business in those five markets. We have no data on market share, pricing or approval times to size that effect.\nAs of 23 November 2026, we found no official UK government or European Commission statement on the rule.\n . What to do with this . \nClara (legal and compliance). If you operate a data centre outside the US that runs these chips, expect suppliers to ask for your know-your-customer evidence on direct and indirect ownership or control from Macau or D:5. A refusal is a red flag that presumptively gives your supplier “knowledge”. Customers renting capacity should expect the same questions from the operator (our reading). Our suggestion: map your customers’ ultimate parents before the question arrives.\nIan (supply chain). For servers bound for Indonesia, Malaysia, Singapore, Brazil or Thailand, ask your supplier which licence route the shipment uses and, if it relies on the US-headquarters exclusion, who files the monthly reports.\nSofia (policy). Comments close on 19 January 2027, and by our count existing providers that want to continue must hold a licence by 17 February 2027. Watch whether London or Brussels responds before either date.\n . Washington now polices who a foreign data centre running American chips may serve; in five named countries, only shipments to American-headquartered or American-owned companies can be excluded from the new licence, provided the exporter reports them monthly.",
+      "expected": {
+        "words": 1244,
+        "dashes": 0,
+        "dashOver": false,
+        "contrasts": [
+          ", not settled"
+        ],
+        "contrastAllowance": 1
+      }
+    },
+    {
+      "name": "published: BIS Closes the Remote-Access Loophole (flagged)",
+      "text": " . BIS Closes the Remote-Access Loophole. What Data-Centre Operators Must Do Before 19 February 2027 . \nSubject Line: The new BIS rule makes compute access — not chip shipments — the controlled act. Your 90-day window is already running.\nPreview Text: RIN 0694-AK50 is in force now. Any operator supplying significant compute to D:5-headquartered entities must hold a licence by 19 February 2027 or risk losing the right to serve those customers entirely.\n . Article . \nExecutive Summary\n . The Bureau of Industry and Security (BIS) interim final rule RIN 0694-AK50, effective 19 November 2026, requires an export licence whenever advanced semiconductors — or servers containing them — flow to any data centre worldwide that supplies more than 12,000,000 aggregate total processing performance (TPP) to entities headquartered in Macau or Country Group D:5 nations, or their ultimate parents.\n . There is no carve-out for US-headquartered operators. American hyperscalers running facilities in Singapore, Malaysia, or anywhere else face the same test as foreign operators.\n . Operators already supplying significant compute to covered entities must obtain a licence within 90 days of the rule's effective date of 19 November 2026. The precise deadline is approximately 17–19 February 2027, though some analyses calculate it as 14 February 2027 based on the 16 November announcement date; the Federal Register publication date of 19 November 2026 is the operative effective date, making approximately 19 February 2027 the correct deadline.\n . The Signal . \nOn 19 November 2026, BIS published interim final rule RIN 0694-AK50 in the Federal Register under the title \"Addressing Remote Access to Advanced Semiconductors.\" It took effect the same day. This is law in force — not a proposal — though BIS has opened a comment window until 19 January 2027.\nThe rule inserts a new section 744.24 into the Export Administration Regulations (EAR). It requires an export licence when an exporter has \"knowledge\" that advanced chips, or the computers and servers containing them, are destined to a data centre anywhere in the world that provides — or will provide — more than 12,000,000 TPP to companies headquartered in Macau or Country Group D:5, or whose ultimate parent is headquartered there. BIS's own press release states the purpose directly: existing restrictions \"cannot be circumvented through remote computing arrangements involving data centers in third countries.\" \nDigitally linked data centres count together toward the TPP threshold. A distributed architecture spread across co-location facilities does not escape aggregation because the physical hardware sits in different buildings or jurisdictions.\nTwo carve-outs exist. First, a 90-day transition window for operators already providing significant compute to covered entities: obtain a licence by 19 February 2027 or face future export restrictions. Second, compute supplied solely to a \"commercial recommender system\" is carved out — but with mandatory reporting obligations attached, making it narrow relief for most artificial intelligence (AI) and high-performance computing (HPC) workloads.\nCountries not in Country Group D:5 — Indonesia, Malaysia, Singapore, Brazil, Thailand — face a separate but parallel licence regime under the same rule. That parallel track fragments compliance strategies for operators running regional infrastructure across South-East Asia.\n . The Noise . \nThe mainstream framing treats this as an extension of chip export controls — another line drawn around Nvidia H100s and their successors. That reading is too narrow.\nThis rule does not primarily target chip shipments. It targets the service of compute. A data-centre operator who has never exported a single chip in the traditional sense — who simply sells cloud capacity or co-location services — is now an export-control subject if the compute they provide crosses the TPP threshold for a covered entity. The regulatory perimeter has moved from the loading dock to the API endpoint.\nThe second misreading is that US companies are safe. They are not. The rule contains no nationality exemption. An American hyperscaler operating a facility in Frankfurt, Tokyo, or São Paulo faces the same licence requirement as a Singaporean or Dutch operator. The rule is written to the destination of the compute, not the passport of the provider.\n . Forensic Analysis . \nSilicon. The speed of code versus the speed of compliance.\nAdvanced semiconductor clusters can be provisioned, linked, and made remotely accessible in weeks. The regulatory response to that speed has historically lagged by years. RIN 0694-AK50 is BIS's attempt to close that gap by making access to compute — not just the physical movement of chips — the controlled act.\nThe 12,000,000 TPP threshold is a technical parameter, not a political one: calibrated to catch meaningful AI and HPC workloads while leaving routine commercial compute below the line. Operators will need to instrument their infrastructure to measure and monitor TPP allocation per customer entity, including tracing ultimate parent structures. That is a non-trivial engineering and data-governance task. The 90-day window is tight for any operator running complex, multi-tenant environments. \nStone. The friction of geography and sovereignty.\nThe \"digitally linked\" aggregation test is where the rule creates the most durable compliance friction. Two facilities in different jurisdictions, connected by a private network and managed as a single logical cluster, count as one for TPP purposes. That directly challenges the distributed-infrastructure models hyperscalers and co-location providers have built over the past decade.\nIt also creates a verification problem. Operators must assess not just their direct customers but the ultimate parent of every entity receiving compute above the threshold. Corporate structures in China, Russia, and other D:5 jurisdictions are not always transparent. The \"ultimate parent\" test exposes operators to liability for structures they may be unable to verify through standard know-your-customer (KYC) processes. Operators in third countries — Singapore, Malaysia, the Gulf — who believed their distance from US jurisdiction offered some insulation need to revisit that assumption now.\n . Strategic Implications . \nThe 90-day clock is the immediate priority. Any operator currently providing significant compute to entities headquartered in Macau or Country Group D:5 — or their ultimate parents — must file for a licence under the new section 744.24 of the EAR before 19 February 2027. Failure does not merely expose the operator to a fine; it risks future export restrictions that would prevent them from serving those customers at all. Legal teams should begin customer-entity mapping this week.\nThe TPP measurement obligation requires an engineering response, not just a legal one. Compliance teams cannot assess exposure from contracts alone. They need to know, in real time, how much aggregate processing performance each customer entity — and its ultimate parent — is consuming across all linked facilities. Operators without that instrumentation should treat its absence as a material compliance gap. The commercial recommender system carve-out will not cover most AI or HPC workloads, and its reporting requirements add their own administrative burden.\nThird-country operators face a parallel but distinct regime. The separate licence track for Indonesia, Malaysia, Singapore, Brazil, and Thailand means a single compliance framework will not cover all geographies. Operators with regional infrastructure across South-East Asia need jurisdiction-specific analysis. Treating this as a US-only problem — and therefore someone else's — is the most dangerous misreading available to non-US legal teams right now.\n . The Long View . \nThis rule is the logical endpoint of a trajectory that began with chip-level export controls and has now reached the layer of compute-as-a-service. BIS has asserted that wherever a US-origin advanced semiconductor does its work — whether in a rack in Virginia or a co-location hall in Johor — the US government has a licensing interest in who benefits from that work.\nThe comment window closes 19 January 2027. Operators with genuine ambiguity about the TPP aggregation methodology or the ultimate-parent verification standard should submit comments now — not because the rule will be withdrawn, but because the final rule's clarifications will shape enforcement for years.\nMap your customer entities against the D:5 list and the ultimate-parent test before the end of November. If you find exposure, the licence application clock is already running. The rule is in force. The 90-day window is not a grace period — it is the outer limit of your legal exposure before the door closes.\n . Stone Truth: BIS has redrawn the export-control perimeter around the act of providing compute, not the act of shipping chips. Every data-centre operator with a multi-tenant estate — regardless of nationality or domicile — is now an export-control subject. The engineering and KYC obligations that follow are not a future compliance project. They are overdue.",
+      "expected": {
+        "words": 1400,
+        "dashes": 30,
+        "dashOver": true,
+        "contrasts": [
+          ", not a",
+          ", not just",
+          ", not the",
+          ", not the",
+          "are not a future compliance project. They are",
+          "does not primarily target chip shipments. It targets",
+          "is not a grace period — it is",
+          "— not a",
+          "— not because",
+          "— not chip",
+          "— not just"
+        ],
+        "contrastAllowance": 1
+      }
+    }
+  ],
+  "generatedBy": "scripts/writing-patterns-parity.py over deslop.py (profile analysis)"
+}

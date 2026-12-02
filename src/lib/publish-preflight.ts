@@ -8,6 +8,14 @@
  * half-finished draft and the live site was the editor remembering. See
  * docs/editorial-assurance-findings.md §2 and §3.
  *
+ * Since 28 November 2026 there are two blockers. The second is leftover
+ * drafting scaffolding in the body — a repeated headline, `Subject Line:`,
+ * `Preview Text:`, an "Article" heading, a slug shown as link text — which
+ * reached readers on two live articles (Clive: scaffolding blocks
+ * publication). Like a placeholder, it is never correct in a published body.
+ * The writing-pattern limits are a warning, not a blocker, until 28 December
+ * 2026; see WRITING_PATTERN_WARN_UNTIL.
+ *
  * The split between blocker and warning is deliberate. A placeholder in the
  * body is never correct — it is the system's own marker for "a human still owes
  * this sentence a fact", and publishing one tells every reader the piece was
@@ -21,6 +29,8 @@
  */
 
 import { liveVerdict, type VerdictClaim } from './fact-check-verdict'
+import { describeScaffolding, findScaffolding } from './article-scaffolding'
+import { analyseArticleBody, WRITING_PATTERN_LIMITS } from './writing-patterns'
 
 export type PreflightSeverity = 'blocker' | 'warning'
 
@@ -41,6 +51,7 @@ export type PreflightBlock = {
 }
 
 export type PreflightDocument = {
+  title?: string
   contentType?: string
   intelligenceTier?: string
   body?: unknown
@@ -69,6 +80,14 @@ export const CITATION_EXPECTED_TYPES = new Set(['signal', 'deepdive', 'guide'])
 
 /** Beyond this the dialog summarises rather than lists. */
 export const MAX_LISTED_PLACEHOLDERS = 8
+
+/**
+ * The writing-pattern score warns and never blocks until this date (Clive,
+ * 28 November 2026). On or after it, Clive decides whether it becomes a
+ * blocker. Nothing changes by itself on the date: the severity below is a
+ * literal 'warning', and moving it is a deliberate edit with its own review.
+ */
+export const WRITING_PATTERN_WARN_UNTIL = '2026-12-28'
 
 function blockText(block: PreflightBlock): string {
   if (!Array.isArray(block.children)) return ''
@@ -142,6 +161,27 @@ export function preflightArticle(doc: PreflightDocument): PreflightIssue[] {
         '\n\nEach marks a specific only you can supply. Replace it with the real ' +
         'figure, name, date or observation — the Voice Edit Notes panel lists what ' +
         'each one needs.',
+    })
+  }
+
+  const scaffolding = findScaffolding({ title: doc.title, body: doc.body })
+  if (scaffolding.length > 0) {
+    issues.push({
+      id: 'drafting-scaffolding',
+      severity: 'blocker',
+      title:
+        scaffolding.length === 1
+          ? '1 piece of drafting scaffolding is still in the body'
+          : `${scaffolding.length} pieces of drafting scaffolding are still in the body`,
+      detail:
+        describeScaffolding(scaffolding.slice(0, MAX_LISTED_PLACEHOLDERS)) +
+        (scaffolding.length > MAX_LISTED_PLACEHOLDERS
+          ? `\n…and ${scaffolding.length - MAX_LISTED_PLACEHOLDERS} more.`
+          : '') +
+        '\n\nThese are authoring furniture, not article copy: the page shows the ' +
+        'title itself, and the subject line and preview text have their own ' +
+        'fields. Delete them from the body. A link needs words a reader can read ' +
+        'in place of the slug.',
     })
   }
 
@@ -272,6 +312,41 @@ export function preflightArticle(doc: PreflightDocument): PreflightIssue[] {
         'open the Sources field and press "Add from research", then delete the ones ' +
         'the piece does not actually rest on. The gathering is automatic; which ' +
         'sources a reader sees is not.',
+    })
+  }
+
+  // A warning until WRITING_PATTERN_WARN_UNTIL (28 December 2026), by Clive's
+  // decision of 28 November 2026. The Stone Truth is exempt from the contrast
+  // count. One set of limits for every format.
+  const patterns = analyseArticleBody(doc.body)
+  if (patterns.words > 0 && (patterns.dashOver || patterns.contrastOver)) {
+    const lines: string[] = []
+    if (patterns.dashOver) {
+      lines.push(
+        `Dashes: ${patterns.dashes} in ${patterns.words} words, ${patterns.dashesPer1000} per 1,000 ` +
+          `(limit ${WRITING_PATTERN_LIMITS.dashesPer1000}).`,
+      )
+    }
+    if (patterns.contrastOver) {
+      lines.push(
+        `"Not X, it is Y" sentences: ${patterns.contrasts.length}, ${patterns.contrastsPer1000} per 1,000 ` +
+          `(allowed ${patterns.contrastAllowance} at this length). First few:\n` +
+          patterns.contrasts
+            .slice(0, 5)
+            .map((c) => `  • ${c.match}`)
+            .join('\n'),
+      )
+    }
+    issues.push({
+      id: 'writing-patterns',
+      severity: 'warning',
+      title: 'Over the house limits for dashes or "not X, it is Y" sentences',
+      detail:
+        lines.join('\n') +
+        '\n\nChange the sentence shape: say the positive claim directly, split the ' +
+        'sentence, or use a comma or full stop. Never remove an accuracy qualifier ' +
+        '(“our reading”, “reportedly”, a status label) to get under a limit. ' +
+        `A warning only until ${WRITING_PATTERN_WARN_UNTIL}.`,
     })
   }
 

@@ -2,6 +2,7 @@
 
 import { listContentFiles, getContent, deleteLocalContent, validateManagedContentPath } from "@/lib/api";
 import { createArticleInSanity, deleteArticleInSanity, writeClient } from "@/lib/sanity";
+import { extractAuthoringFurniture } from "@/lib/markdown-to-portable-text";
 import { getPineconeIndex } from "@/lib/pinecone";
 import { requireAdmin } from "@/lib/auth";
 import { revalidatePath, revalidateTag } from "next/cache";
@@ -25,23 +26,23 @@ export async function syncContent(_prevState: ActionState, _formData: FormData):
             const content = await getContent(file.path);
             const lines = content.split('\n');
 
-            // 2. Extract Metadata (Naive Parsing similar to generate)
-            let title = file.name;
-            for (const line of lines) {
-                if (line.startsWith('# ')) {
-                    title = line.replace(/^#\s*/, '').trim();
-                    break;
+            // 2. Extract Metadata. Title, subject line and preview text live in
+            // front matter since 28 November 2026; older files carry them as a
+            // `# Title` and bold `**Subject Line:**` / `**Preview Text:**` lines.
+            // extractAuthoringFurniture reads both, and createArticleInSanity
+            // keeps them out of the body.
+            const furniture = extractAuthoringFurniture(content);
+            let title = furniture.title || file.name;
+            if (!furniture.title) {
+                for (const line of lines) {
+                    if (line.startsWith('# ')) {
+                        title = line.replace(/^#\s*/, '').trim();
+                        break;
+                    }
                 }
             }
 
-            let excerpt = "";
-            for (const line of lines) {
-                if (line.startsWith('**Subject Line:**') || line.startsWith('**Preview Text:**')) {
-                    excerpt = line.replace(/\*\*.*:\*\*\s*/, '').trim();
-                    break;
-                }
-            }
-            if (!excerpt) excerpt = "Imported from local file.";
+            const excerpt = furniture.subjectLine || furniture.previewText || "Imported from local file.";
 
             // 3. Extract Persona (Naive check from content header or file path or default)
             // We look for **Persona:** ... in text
@@ -75,6 +76,8 @@ export async function syncContent(_prevState: ActionState, _formData: FormData):
                 title,
                 slug: fileSlug, // Matches the file slug exactly
                 excerpt,
+                subjectLine: furniture.subjectLine,
+                previewText: furniture.previewText,
                 body: content,
                 contentType: file.type === 'draft' ? 'guide' : (file.type as 'signal' | 'deepdive' | 'guide'), // 'draft' maps to 'guide' or whatever default
                 persona
