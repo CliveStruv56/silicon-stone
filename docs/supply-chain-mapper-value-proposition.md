@@ -97,7 +97,7 @@ The mapper includes stress scenarios that change which nodes matter most.
 Current scenarios include:
 
 - baseline conditions
-- Taiwan disruption
+- Taiwan supply interruption
 - EUV equipment constraint
 - HBM shortage
 - export-control escalation
@@ -180,7 +180,7 @@ A procurement team is renewing a critical vendor contract. The mapper helps them
 
 ### Scenario Planning
 
-A leadership team wants to stress-test assumptions. The mapper allows them to compare baseline conditions with Taiwan disruption, EUV constraint, HBM shortage, and export-control escalation.
+A leadership team wants to stress-test assumptions. The mapper allows them to compare baseline conditions with Taiwan supply interruption, EUV constraint, HBM shortage, and export-control escalation.
 
 ## Free Assessment Value
 

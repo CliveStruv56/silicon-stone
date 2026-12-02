@@ -81,7 +81,7 @@ describe('supply chain mapper scoring', () => {
     }
   })
 
-  it('leads with the Taiwan nodes under Taiwan disruption, whatever the profile', () => {
+  it('leads with the Taiwan nodes under Taiwan supply interruption, whatever the profile', () => {
     for (const profile of everyProfile()) {
       const top3 = getTopExposureNodes(profile, 'taiwan-disruption', 3)
       expect(top3.map(n => n.country), JSON.stringify(profile)).toEqual(['Taiwan', 'Taiwan', 'Taiwan'])

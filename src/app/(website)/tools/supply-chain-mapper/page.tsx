@@ -93,7 +93,7 @@ const FOLLOW_ON_MODULE = MODULES.find(m => m.id === 'manufacturing-exposure')!
 
 const HOW_IT_WORKS = [
   { title: 'Set your context', body: 'Industry, critical chip class, sourcing posture and supply footprint.' },
-  { title: 'Choose a scenario', body: 'Baseline, Taiwan disruption, EUV constraint, HBM shortage or export-control escalation.' },
+  { title: 'Choose a scenario', body: 'Baseline, Taiwan supply interruption, EUV constraint, HBM shortage or export-control escalation.' },
   { title: 'Read the ranking', body: 'The chokepoints that matter most to your profile, scored and linked to what they depend on.' },
   { title: 'Take the snapshot', body: 'Highest exposures, first response moves and procurement questions, copied or printed.' },
 ]
@@ -488,7 +488,7 @@ export default function SupplyChainMapperPage() {
                     Top Exposure Nodes
                   </CardTitle>
                   <CardDescription>
-                    {getIndustrySectorLabel(exposureProfile.industry)} under {selectedScenario.name.toLowerCase()} conditions.
+                    {getIndustrySectorLabel(exposureProfile.industry)} under {selectedScenario.name} conditions.
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-2">

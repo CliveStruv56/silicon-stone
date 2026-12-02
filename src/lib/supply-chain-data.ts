@@ -1379,7 +1379,7 @@ export const SUPPLY_CHAIN_SCENARIOS: SupplyChainScenario[] = [
   },
   {
     id: 'taiwan-disruption',
-    name: 'Taiwan Disruption',
+    name: 'Taiwan supply interruption',
     summary: 'A Taiwan Strait shock affects advanced logic, packaging, shipping, insurance, and customer allocation.',
     affectedCountries: ['Taiwan'],
     affectedTypes: ['Fab', 'Packaging'],
