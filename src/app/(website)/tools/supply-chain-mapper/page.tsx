@@ -860,7 +860,7 @@ export default function SupplyChainMapperPage() {
                 <div>
                   <CardTitle className="text-text-primary">Exposure Report Snapshot</CardTitle>
                   <CardDescription>
-                    A concise starting point for the supply-chain conversation. Scores are editorial judgements by Silicon & Stone, not measurements. Facts on node panels come from the sources listed there.
+                    A concise starting point for the supply-chain conversation. Scores are editorial judgements by Silicon & Stone, not measurements.
                   </CardDescription>
                   <p className="mt-2 text-sm text-text-muted">
                     {EDITORIAL_SCORE_NOTE}{' '}

@@ -834,7 +834,6 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
     impact: 'Almost all of one input to package substrates, by the maker’s own account, comes from one company. On 30 June 2026 the maker said it can meet current demand with ample capacity to spare.',
     marketShare: 'Ajinomoto says ABF has held a global market share of over 95% since its 1999 launch (Ajinomoto’s own figure).',
     country: 'Japan',
-    riskProfile: { exposure: 8, substitutability: 8, leadTime: 8, geopolitical: 4 },
     leadTime: 'The planned third base is for demand beyond 2030. No other timing is given here.',
     substitutability: 'Not assessed. This panel does not say whether another film is qualified.',
     mitigationOptions: ['Ask substrate suppliers which film they use and whether a second film is qualified.'],
@@ -856,9 +855,8 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
   {
     id: 'hbm-korea',
     name: 'HBM supply: three vendors in Counterpoint’s table',
-    // Non-geographic summary node. The marker is parked in open sea, away from
-    // any country, so it reads as no place; the panel's country says so too.
-    coordinates: [134, 20],
+    // Non-geographic summary node: no coordinates, so no marker and no map line.
+    // Its link to CoWoS stays in the data and shows in the panel lists.
     type: 'Packaging',
     risk: 'High',
     details:
@@ -1039,8 +1037,8 @@ export const SUPPLY_CHAIN_CONNECTIONS: SupplyChainConnection[] = [
   // Into TSMC's CoWoS packaging
   { from: 'tsmc-arizona', to: 'tsmc-cowos', type: 'product', label: 'Sent to Taiwan to be packaged (reported April and July 2026)' },
   { from: 'tsmc-hsinchu', to: 'tsmc-cowos', type: 'product', label: 'TSMC’s own packaging' },
-  // The HBM node is non-geographic (country "Non-geographic", marker in open
-  // sea). Draw this line only while that stays true, and never from a named
+  // The HBM node is non-geographic (country "Non-geographic", no coordinates).
+  // Keep this link only while that stays true, and never from a named
   // SK hynix, Samsung or Micron node: no row places HBM at those sites.
   { from: 'hbm-korea', to: 'tsmc-cowos', type: 'packaging', label: 'HBM stacks integrated in CoWoS (TSMC)' },
 

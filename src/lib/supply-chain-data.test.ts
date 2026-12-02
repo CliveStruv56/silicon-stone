@@ -72,12 +72,14 @@ describe('supply chain mapper scoring', () => {
     }
   })
 
-  it('brings HBM, advanced packaging and substrates to the top under an HBM shortage for AI and cloud buyers', () => {
+  it('brings HBM and advanced packaging to the top five, and substrates to the top eight, under an HBM shortage for AI and cloud buyers', () => {
     for (const profile of everyProfile()) {
       if (!['ai-infrastructure', 'cloud-data-center'].includes(profile.industry)) continue
       if (profile.chipExposure !== 'ai-accelerators') continue
       const top5 = ids(getTopExposureNodes(profile, 'hbm-shortage', 5))
-      expect(top5, JSON.stringify(profile)).toEqual(expect.arrayContaining(['hbm-korea', 'tsmc-cowos', 'abf-substrates-japan']))
+      expect(top5, JSON.stringify(profile)).toEqual(expect.arrayContaining(['hbm-korea', 'tsmc-cowos']))
+      // Ajinomoto moved to the Medium default profile on 2 December 2026 (director's call), which took it out of the top five; it stays in the top eight.
+      expect(ids(getTopExposureNodes(profile, 'hbm-shortage', 8)), JSON.stringify(profile)).toContain('abf-substrates-japan')
     }
   })
 
@@ -265,7 +267,7 @@ describe('supply chain mapper sourced content', () => {
     }
   })
 
-  it('draws the HBM to CoWoS line only while the HBM node is non-geographic and not a named vendor site', () => {
+  it('keeps the HBM to CoWoS link only while the HBM node is non-geographic, has no coordinates and no named vendor links to it', () => {
     const hbm = node('hbm-korea')
     expect(hbm.name).toBe('HBM supply: three vendors in Counterpoint’s table')
     expect(hbm.country).toBe('Non-geographic')
@@ -274,12 +276,7 @@ describe('supply chain mapper sourced content', () => {
       expect(edge(vendor, 'hbm-korea'), vendor).toBe(false)
       expect(edge(vendor, 'tsmc-cowos'), vendor).toBe(false)
     }
-    // The marker must not sit on land in any country the node used to name.
-    const [lng, lat] = hbm.coordinates!
-    const inBox = (a: number, b: number, c: number, d: number) => lng >= a && lng <= b && lat >= c && lat <= d
-    expect(inBox(124, 132, 33, 39), 'South Korea').toBe(false)
-    expect(inBox(129, 146, 30, 46), 'Japan').toBe(false)
-    expect(inBox(119.5, 122.5, 21.8, 25.5), 'Taiwan').toBe(false)
+    expect(hasCoordinates(hbm), 'no marker, no map line').toBe(false)
   })
 
   it('names the Amkor node as under construction while its line to NVIDIA is drawn', () => {
