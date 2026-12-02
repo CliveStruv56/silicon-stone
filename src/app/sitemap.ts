@@ -34,6 +34,7 @@ const STATIC_ROUTES: Array<{
   { path: '/practical-move', changeFrequency: 'weekly', priority: 0.7 },
   { path: '/about', changeFrequency: 'monthly', priority: 0.7 },
   { path: '/methodology', changeFrequency: 'monthly', priority: 0.7 },
+  { path: '/corrections', changeFrequency: 'weekly', priority: 0.5 },
   // The offerings map — one page spanning tools, products and advisory.
   { path: '/how-it-fits-together', changeFrequency: 'monthly', priority: 0.7 },
   { path: '/glossary', changeFrequency: 'weekly', priority: 0.7 },

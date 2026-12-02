@@ -25,6 +25,7 @@ const footerNavigation = {
     { name: 'ISO 42001 crosswalk', href: '/tools/compliance-checker/iso-42001' },
     { name: 'Glossary', href: '/glossary' },
     { name: 'Methodology', href: '/methodology' },
+    { name: 'Corrections & Standards', href: '/corrections' },
     { name: 'About', href: '/about' },
   ],
   /**
