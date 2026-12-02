@@ -285,13 +285,15 @@ function nodeMarkdown(node: SupplyChainNode, exposureScore?: number | null): str
     : node.claimSources?.length
       ? ''
       : '\n**Evidence:** Curated Silicon & Stone assessment. Source references pending detailed review.\n'
+  const reason = node.riskReason ? `**Why this risk label:** ${node.riskReason}  \n` : ''
+  const place = node.locationNote ? `**Location:** ${node.locationNote}  \n` : ''
   return `### ${node.name} (${node.type}, ${node.country})
 **Risk:** ${node.risk}
-${score}${market}${lead}${sub}
+${reason}${place}${score}${market}${lead}${sub}
 ${node.details}
 
 ${node.impact ? `**Failure impact:** ${node.impact}\n` : ''}${mitigation}${questions}${signals}${claims}${evidence}
-${node.claimSources?.length ? `\n_${PANEL_SOURCE_FOOTER}_\n` : ''}
+${node.claimSources?.length || node.panelFooter ? `\n_${PANEL_SOURCE_FOOTER}_\n` : ''}
 _Last reviewed: ${formatReviewDate(node.lastReviewed)}_
 `
 }

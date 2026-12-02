@@ -17,6 +17,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { MapFilters } from '@/components/tools/MapFilters'
+import { UnplacedNodesPill } from '@/components/tools/UnplacedNodesPill'
 import {
   SUPPLY_CHAIN_NODES,
   SUPPLY_CHAIN_CONNECTIONS,
@@ -469,12 +470,13 @@ export default function SupplyChainMapperPage() {
                 onSelectNode={handleSelectNode}
               />
               <Tooltip id="map-tooltip" />
+              <UnplacedNodesPill nodes={filteredNodes} onSelectNode={handleSelectNode} />
 
               {/* Stats */}
               <div className="absolute top-4 left-4 bg-stone-charcoal/90 rounded-lg px-3 py-2 text-xs text-text-muted">
                 <span className="text-text-primary font-medium">{filteredNodes.length}</span> nodes shown
                 {showConnections && (
-                  <> &middot; <span className="text-text-primary font-medium">{visibleConnections.length}</span> connections</>
+                  <> &middot; <span className="text-text-primary font-medium">{connectionsGeoJSON.features.length}</span> connections</>
                 )}
               </div>
             </div>
@@ -577,6 +579,9 @@ export default function SupplyChainMapperPage() {
                           >
                             {selectedNode.risk} Risk
                           </Badge>
+                          {selectedNode.riskReason && (
+                            <p className="mb-2 max-w-prose text-sm leading-relaxed text-text-muted">{selectedNode.riskReason}</p>
+                          )}
                           <CardTitle className="text-xl text-text-primary">{selectedNode.name}</CardTitle>
                           <div className="mt-1 flex items-center gap-2 text-text-muted font-mono text-sm">
                             <div
@@ -585,6 +590,9 @@ export default function SupplyChainMapperPage() {
                             />
                             {selectedNode.type} &middot; {selectedNode.country}
                           </div>
+                          {selectedNode.locationNote && (
+                            <p className="mt-1 max-w-prose text-sm leading-relaxed text-text-muted">{selectedNode.locationNote}</p>
+                          )}
                         </div>
                         <Button
                           variant="ghost"
@@ -842,7 +850,7 @@ export default function SupplyChainMapperPage() {
                           ) : selectedNode.claimSources?.length ? null : (
                             <p className="text-xs text-text-muted">Curated Silicon & Stone assessment. Source references pending detailed review.</p>
                           )}
-                          {selectedNode.claimSources?.length ? (
+                          {selectedNode.claimSources?.length || selectedNode.panelFooter ? (
                             <p className="mt-3 text-xs leading-relaxed text-text-muted">{PANEL_SOURCE_FOOTER}</p>
                           ) : null}
                         </div>
