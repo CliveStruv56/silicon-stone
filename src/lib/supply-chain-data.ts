@@ -52,7 +52,12 @@ export interface NodeRiskProfile {
 export interface SupplyChainNode {
   id: string
   name: string
-  coordinates: [number, number] // [longitude, latitude]
+  /**
+   * [longitude, latitude]. Absent for a non-geographic node (one with no
+   * sourced location): it gets no marker and no line on the map, and is
+   * reached from the ranking and from the lists of connected nodes.
+   */
+  coordinates?: [number, number]
   type: NodeType
   risk: RiskLevel
   details: string
@@ -77,6 +82,13 @@ export interface SupplyChainNode {
   lastReviewed: string
   confidence?: ConfidenceLevel
   affects?: ChipExposure[]
+}
+
+/** A node that has a place on the map. */
+export type PlacedNode = SupplyChainNode & { coordinates: [number, number] }
+
+export function hasCoordinates(node: SupplyChainNode): node is PlacedNode {
+  return node.coordinates !== undefined
 }
 
 export interface SupplyChainConnection {
@@ -185,6 +197,59 @@ const SOURCE_DELOITTE: EvidenceSource = {
  */
 const MAPPER_DATA_REVIEWED = '2026-05-11'
 
+/**
+ * The date the nodes rewritten from the fact-checked node-content spec (1
+ * December 2026) were reviewed. Every rewritten node reads it from here, so a
+ * later re-check of that set changes one line. Other nodes keep their own
+ * stamps.
+ */
+const MAPPER_NODES_REWRITTEN_REVIEWED = '2026-12-01'
+
+/**
+ * Shown on every panel whose facts carry per-claim sources (the rewritten
+ * nodes), and in the export. Wording from the fact-checked node-content spec.
+ */
+export const PANEL_SOURCE_FOOTER =
+  'Facts on this panel come from the sources listed. Everything else is our judgement, and the scores are editorial, not measurements.'
+
+type SourceRef = Omit<ClaimSource, 'claim'>
+
+/** Per-claim sources used by the rewritten nodes. Each node adds the claim it supports. */
+const SRC = {
+  nvidia10k: { publisher: 'NVIDIA Corporation', title: 'Form 10-K for the fiscal year ended 25 January 2026', date: '2026-02-25', url: 'https://www.sec.gov/Archives/edgar/data/1045810/000104581026000021/nvda-20260125.htm' },
+  anthropic424b4: { publisher: 'Anthropic, PBC', title: 'Final prospectus (Form 424B4), Risk Factors', date: '2026-11-19', url: 'https://www.sec.gov/Archives/edgar/data/2130357/000162828026074944/anthropicpbc-424b4.htm' },
+  trendforceFoundry: { publisher: 'TrendForce', title: 'Press release on the top 10 foundries', date: '2026-09-09', url: 'https://www.trendforce.com/presscenter/news/20260909-13225.html' },
+  counterpointFoundry: { publisher: 'Counterpoint Research', title: 'Global semiconductor foundry market share', date: '2026-11-25', url: 'https://counterpointresearch.com/en/insights/global-semiconductor-foundry-market-share' },
+  counterpointHbm: { publisher: 'Counterpoint Research', title: 'Global DRAM and HBM market share', date: '2026-09-01', url: 'https://counterpointresearch.com/en/insights/global-dram-and-hbm-market-share' },
+  counterpointSupercycle: { publisher: 'Counterpoint Research', title: 'DRAM super cycle nears $200B', date: '2026-11-05', url: 'https://counterpointresearch.com/en/insights/dram-super-cycle-nears-dollar-200b' },
+  nvidiaBlogWafer: { publisher: 'NVIDIA blog', date: '2025-10-17', url: 'https://blogs.nvidia.com/blog/tsmc-blackwell-manufacturing/' },
+  nvidiaBlogBuildInAmerica: { publisher: 'NVIDIA blog', title: 'NVIDIA and Partners Build in America, for America (updated 5 August 2026)', date: '2026-08-05', url: 'https://blogs.nvidia.com/blog/nvidia-and-partners-build-in-america-for-america/' },
+  nvidiaSupplyChainRelease: { publisher: 'NVIDIA', title: 'NVIDIA and supply chain partners expand capacity…', date: '2026-10-21', url: 'https://nvidianews.nvidia.com/news/nvidia-and-supply-chain-partners-expand-capacity-to-accelerate-ai-infrastructure-buildout' },
+  tsmcAnnualReport: { publisher: 'TSMC', title: 'Annual Report 2025', date: '2026', url: 'https://investor.tsmc.com/sites/ir/annual-report/2025/2025%20Annual%20Report_E.pdf' },
+  tsmcFab18Release: { publisher: 'TSMC', title: 'TSMC Holds 3nm Volume Production and Capacity Expansion Ceremony, Marking a Key Milestone for Advanced Manufacturing', date: '2022-12-29', url: 'https://pr.tsmc.com/english/news/2986' },
+  tsmcFab6Release: { publisher: 'TSMC', date: '2023-06-08', url: 'https://pr.tsmc.com/english/news/3033' },
+  tsmcMarch2025: { publisher: 'TSMC', date: '2025-03-04', url: 'https://pr.tsmc.com/english/news/3210' },
+  tsmcCall: { publisher: 'TSMC', title: '3Q26 earnings call transcript (LSEG StreetEvents, edited)', date: '2026-10-15', url: 'https://investor.tsmc.com/chinese/encrypt/files/encrypt_file/reports/2026-10/eba4fac72873bf546b669bd2b5d973df5c93215d/TSMC%203Q26%20Transcript.pdf' },
+  cnbcPackaging: { publisher: 'CNBC', date: '2026-04-08', url: 'https://www.cnbc.com/2026/04/08/tsmc-nvidia-advanced-packaging-intel.html' },
+  tomsHardware: { publisher: 'Tom’s Hardware', date: '2026-07-06', url: 'https://www.tomshardware.com/tech-industry/nvidia-and-intel-tout-chips-built-in-america-but-every-arizona-made-blackwell-die-is-still-packaged-in-taiwan' },
+  dcdRoadmap: { publisher: 'DatacenterDynamics', date: '2026-04-23', url: 'https://www.datacenterdynamics.com/en/news/tsmc-updates-roadmap-with-three-new-process-nodes-breaks-ground-on-arizona-packaging-facility/' },
+  azBigMedia: { publisher: 'AZ Big Media', date: '2026-11-11', url: 'https://azbigmedia.com/business/tsmc-arizona-accelerates-production-timeline-as-earnings-soar/' },
+  skHynixWhereMade: { publisher: 'SK hynix newsroom', title: 'Semiconductor 101', date: '2024-09-25', url: 'https://news.skhynix.com/en/semiconductor-101-sk-hynix-on-where-chips-are-made-and-used/' },
+  micronRemarks: { publisher: 'Micron Technology', title: 'Fiscal Q4 2026 prepared remarks', date: '2026-09-30', url: 'https://s25.q4cdn.com/621799436/files/doc_financials/2026/q4/Q4-FY26-Prepared-Remarks.pdf' },
+  micron10k: { publisher: 'Micron Technology', title: 'Form 10-K for the fiscal year ended 3 September 2026, Item 2 Properties', date: '2026-10-09', url: 'https://www.sec.gov/Archives/edgar/data/723125/000072312526000023/mu-20260903.htm' },
+  asmlAnnualReport: { publisher: 'ASML Holding N.V.', title: 'Annual Report 2025 (IFRS)', date: '2026-02-25', url: 'https://ourbrand.asml.com/m/6ea363f69344ebd4/original/asml-2025-annual-report-based-on-ifrs.pdf' },
+  asmlLithographyPage: { publisher: 'ASML', title: 'Lithography principles page', date: '2026', url: 'https://www.asml.com/en/technology/lithography-principles/light-and-lasers' },
+  zeissEuv: { publisher: 'ZEISS Semiconductor Manufacturing Technology', title: 'Extremely precise, extremely successful: 30 years of EUV lithography optics at ZEISS SMT', date: '2025-04-01', url: 'https://www.zeiss.com/semiconductor-manufacturing-technology/news-and-events/smt-press-releases/2025/euv-30-years.html' },
+  ajinomotoStories: { publisher: 'Ajinomoto', title: 'Stories page on ABF', date: '2026-03', url: 'https://www.ajinomoto.com/stories/the-ajinomoto-groups-unexpected-role-in-semiconductor-manufacturing-the-insulating-film-abf-born-from-aminoscience' },
+  ajinomotoUpdate: { publisher: 'Ajinomoto', title: 'Investor update transcript (StockAnalysis)', date: '2026-06-30', url: 'https://stockanalysis.com/quote/tyo/2802/transcripts/679393-investor-update/' },
+  ibidenCall: { publisher: 'Ibiden', title: 'Q2 FY2026 results call transcript (StockAnalysis)', date: '2026-10-30', url: 'https://stockanalysis.com/quote/tyo/4062/transcripts/724100-q2-2027/' },
+  ibidenSlides: { publisher: 'Ibiden', title: 'Q2 FY2026 results slides', date: '2026-10-30', url: 'https://www.ibiden.com/ir/items/en_kessannsetsumei2026Q2.pdf' },
+  ibidenOnoRelease: { publisher: 'Ibiden', title: 'Notice Regarding the Opening Ceremony of the Ono Plant', date: '2025-10-10', url: 'https://www.ibiden.com/company/2025/10/notice-regarding-the-opening-ceremony-of-the-ono-plant.html' },
+  commercialTimes: { publisher: 'Commercial Times', date: '2026-09-21', url: 'https://www.ctee.com.tw/news/20260921700171-439901' },
+  semiUclaRoadmap: { publisher: 'SEMI with UCLA CHIPS', title: 'Manufacturing Roadmap for Heterogeneous Integration and Electronics Packaging', date: '2024-01-05', url: 'https://www.semi.org/sites/semi.org/files/2024-02/MRHIEP-Final-report-for-publication.pdf' },
+  amkorCall: { publisher: 'Amkor Technology', title: 'Q3 2026 earnings call transcript (LSEG)', date: '2026-10-26', url: 'https://ir.amkor.com/static-files/70fef79b-6e7c-4f65-91d1-2ee19e575e3c' },
+} satisfies Record<string, SourceRef>
+
 const RISK_DEFAULTS: Record<RiskLevel, NodeRiskProfile> = {
   High: { exposure: 9, substitutability: 8, leadTime: 8, geopolitical: 8 },
   Medium: { exposure: 6, substitutability: 5, leadTime: 5, geopolitical: 5 },
@@ -197,90 +262,130 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
   // === FABS ===
   {
     id: 'tsmc-hsinchu',
-    name: 'TSMC Hsinchu',
+    name: 'TSMC (Hsinchu, headquarters and fabs)',
     coordinates: [120.9675, 24.8138],
     type: 'Fab',
     risk: 'High',
-    details: "World's most advanced logic foundry. Produces over 90% of the world's most advanced chips (<7nm).",
-    impact: 'Global shutdown of AI accelerators, smartphones, and advanced computing.',
-    marketShare: '56% of global foundry market',
+    details:
+      'NVIDIA’s annual report names TSMC and Samsung as foundries that produce its semiconductor wafers. Anthropic’s prospectus says the majority of the world’s most advanced chip manufacturing capacity is concentrated in Taiwan, primarily at TSMC. It also says TSMC has at times been unable to fully satisfy demand for chip manufacturing capacity, so Anthropic has not always been able to obtain enough chips on time.\n\n' +
+      'A wafer is, in NVIDIA’s words, “the base material for semiconductors”. It is not a finished chip: it still goes through layering, patterning, etching and dicing.',
+    impact: 'A buyer whose chips are made by TSMC inherits TSMC’s capacity limits. Anthropic’s filing shows the same limit reaching an AI model provider that obtains its chips from others.',
+    marketShare: 'TrendForce estimates TSMC took 72.5% of foundry revenue in the second quarter of 2026. (Counterpoint, using a different definition, estimates 75% of the pure-foundry market in the third quarter of 2026.)',
     country: 'Taiwan',
-    dependencies: ['asml-veldhoven', 'neon-ukraine', 'sumco-japan'],
     riskProfile: { exposure: 10, substitutability: 9, leadTime: 9, geopolitical: 9 },
-    leadTime: 'Meaningful alternative advanced-node capacity takes years, not quarters.',
-    substitutability: 'Low for leading-edge logic and AI accelerator demand.',
-    mitigationOptions: ['Identify package-level dependency on TSMC nodes', 'Separate mature-node and leading-edge exposure', 'Pre-negotiate allocation with design and EMS partners'],
-    supplierQuestions: ['Which products depend on TSMC below 7nm?', 'Which second-source options are qualified today?', 'What allocation rights exist during foundry constraint?'],
-    signalsToWatch: ['Taiwan Strait military activity', 'TSMC advanced-node capacity commentary', 'EUV tool delivery delays'],
-    evidence: [SOURCE_OECD_2025, SOURCE_CSET],
-    lastReviewed: MAPPER_DATA_REVIEWED,
-    confidence: 'High',
+    leadTime: 'No lead time is given here. Ask the supplier how long a move to another foundry would take for your product.',
+    substitutability: 'Low in our reading. NVIDIA’s annual report names TSMC and Samsung as foundries it uses, and Samsung Foundry comes second: 5.9% (TrendForce, Q2 2026) against TSMC’s 72.5%; 6.4% (Counterpoint, Q3 2026) against TSMC’s 75%. Different market definitions, so not a capacity comparison.',
+    mitigationOptions: [
+      'Find out which of your products depend on TSMC-made chips.',
+      'Ask whether each chip’s foundry and its packaging site are the same.',
+      'Ask your supplier what allocation it has secured.',
+    ],
+    supplierQuestions: [
+      'Which chips in this product are made by TSMC?',
+      'Which second source, if any, is qualified today?',
+      'What happens to our deliveries if foundry capacity is short?',
+    ],
+    signalsToWatch: [
+      'TrendForce and Counterpoint’s next quarterly foundry rankings (as of 1 December 2026 no TrendForce third-quarter 2026 foundry ranking was out); what TSMC says about advanced capacity on its next quarterly call; new risk-factor language in AI companies’ filings.',
+    ],
+    claimSources: [
+      { claim: 'NVIDIA’s annual report names TSMC and Samsung as foundries that produce its semiconductor wafers', ...SRC.nvidia10k },
+      { claim: 'Anthropic’s prospectus says the majority of the world’s most advanced chip manufacturing capacity is concentrated in Taiwan, primarily at TSMC', ...SRC.anthropic424b4 },
+      { claim: 'TrendForce estimates TSMC took 72.5% of foundry revenue in the second quarter of 2026', ...SRC.trendforceFoundry },
+      { claim: 'Counterpoint, using a different definition, estimates 75% of the pure-foundry market in the third quarter of 2026', ...SRC.counterpointFoundry },
+      { claim: 'A wafer is, in NVIDIA’s words, “the base material for semiconductors”', ...SRC.nvidiaBlogWafer },
+      { claim: 'Hsinchu, headquarters and fabs', ...SRC.tsmcAnnualReport },
+    ],
+    lastReviewed: MAPPER_NODES_REWRITTEN_REVIEWED,
+    confidence: 'Medium',
     affects: ['ai-accelerators', 'consumer-devices', 'networking'],
   },
   {
     id: 'tsmc-tainan',
-    name: 'TSMC Tainan (Fab 18)',
+    name: 'TSMC (Tainan, Southern Taiwan Science Park)',
     coordinates: [120.2513, 22.9908],
     type: 'Fab',
     risk: 'High',
-    details: 'Primary 5nm/3nm production facility. Key supplier for Apple, Nvidia, AMD.',
-    impact: 'Critical shortage of leading-edge processors.',
-    marketShare: 'Primary 3nm node globally',
+    details:
+      'TSMC lists its Fab 18 in the Southern Taiwan Science Park, Tainan. In December 2022 TSMC said Fab 18 was its GIGAFAB facility producing 5nm and 3nm process technology, as 3nm entered volume production. TSMC also lists two of its advanced backend (packaging and testing) fabs in Tainan, and says it expanded advanced packaging capacity in Chiayi and Tainan in 2025.',
+    impact: '',
     country: 'Taiwan',
-    dependencies: ['asml-veldhoven', 'neon-ukraine'],
     riskProfile: { exposure: 10, substitutability: 9, leadTime: 9, geopolitical: 9 },
-    leadTime: 'Advanced-node substitution requires redesign, qualification, and committed capacity.',
-    substitutability: 'Low for 5nm/3nm products already designed around TSMC processes.',
-    mitigationOptions: ['Inventory product lines by process node', 'Prioritise revenue-critical SKUs for allocation planning', 'Model redesign cost for alternative nodes'],
-    supplierQuestions: ['Which SKUs are on 5nm/3nm?', 'What is the foundry allocation path during disruption?', 'Can any designs be ported to mature or alternative nodes?'],
-    signalsToWatch: ['TSMC 3nm/2nm ramp news', 'Taiwan power/water constraints', 'Cross-strait insurance and shipping signals'],
-    evidence: [SOURCE_OECD_2025, SOURCE_CSET],
-    lastReviewed: MAPPER_DATA_REVIEWED,
-    confidence: 'High',
+    supplierQuestions: ['Which TSMC fab makes this chip, and is it packaged at the same site?'],
+    claimSources: [
+      { claim: 'TSMC lists its Fab 18 in the Southern Taiwan Science Park, Tainan', ...SRC.tsmcAnnualReport },
+      { claim: 'In December 2022 TSMC said Fab 18 was its GIGAFAB facility producing 5nm and 3nm process technology, as 3nm entered volume production', ...SRC.tsmcFab18Release },
+    ],
+    evidence: [
+      { label: 'TSMC GIGAFAB Facilities page (undated; read 1 December 2026)', url: 'https://www.tsmc.com/english/dedicatedFoundry/manufacturing/gigafab' },
+    ],
+    lastReviewed: MAPPER_NODES_REWRITTEN_REVIEWED,
     affects: ['ai-accelerators', 'consumer-devices'],
   },
   {
     id: 'samsung-pyeongtaek',
-    name: 'Samsung Pyeongtaek',
+    name: 'Samsung (Korean sites, including Pyeongtaek)',
     coordinates: [127.0892, 37.0892],
     type: 'Fab',
     risk: 'High',
-    details: "World's largest semiconductor complex. Memory and logic production.",
-    impact: 'DRAM/NAND shortage affecting data centres and consumer electronics.',
-    marketShare: '40% of global DRAM',
+    details:
+      'NVIDIA’s annual report names Samsung as both a foundry that produces its wafers and a memory supplier. Counterpoint’s second-quarter 2026 estimate gives Samsung 33% of high-bandwidth memory (HBM) revenue, second place. On 5 November 2026 Counterpoint’s MS Hwang said Samsung is expected to take the top spot in HBM next year. In foundry, TrendForce estimates Samsung Foundry second at 5.9% of foundry revenue (the second quarter of 2026) and Counterpoint at 6.4% of the pure-foundry market (the third quarter of 2026): different definitions, not to be added or averaged.',
+    impact: 'A product that depends on Samsung for memory, foundry work or both depends on one company in two layers.',
+    marketShare: '33% of HBM revenue in Q2 2026 (Counterpoint estimate).',
     country: 'South Korea',
-    dependencies: ['asml-veldhoven', 'neon-ukraine', 'palladium-russia'],
     riskProfile: { exposure: 8, substitutability: 6, leadTime: 7, geopolitical: 6 },
-    leadTime: 'Memory supply can reprice quickly; qualified alternatives still depend on package and controller compatibility.',
-    substitutability: 'Medium for standard memory, lower for advanced HBM-adjacent needs.',
-    mitigationOptions: ['Segment commodity DRAM from HBM exposure', 'Confirm approved vendor list breadth', 'Track memory price and allocation triggers'],
-    supplierQuestions: ['Which products require Samsung-specific DRAM or NAND?', 'What alternates are qualified?', 'What inventory buffer exists for memory components?'],
-    signalsToWatch: ['Korean memory capex signals', 'HBM allocation announcements', 'EUV memory layer demand'],
-    evidence: [SOURCE_CSET, SOURCE_OECD_2025],
-    lastReviewed: MAPPER_DATA_REVIEWED,
-    confidence: 'Medium',
+    leadTime: 'No lead time or contract position for Samsung is given here.',
+    substitutability: 'Samsung and SK hynix are the two largest HBM names in Counterpoint’s Q2 2026 estimate; Micron is third.',
+    mitigationOptions: [
+      'Separate commodity memory from HBM exposure; ask which products require Samsung-specific memory; ask which products use Samsung Foundry.',
+    ],
+    supplierQuestions: [
+      'Which products use Samsung memory?',
+      'Which use Samsung Foundry?',
+      'Which alternatives are qualified?',
+    ],
+    signalsToWatch: ['Samsung’s HBM4 shipments (Counterpoint expects them to lift its share); Counterpoint’s next HBM table.'],
+    claimSources: [
+      { claim: 'NVIDIA’s annual report names Samsung as both a foundry that produces its wafers and a memory supplier', ...SRC.nvidia10k },
+      { claim: 'Counterpoint’s second-quarter 2026 estimate gives Samsung 33% of high-bandwidth memory (HBM) revenue, second place', ...SRC.counterpointHbm },
+      { claim: 'On 5 November 2026 Counterpoint’s MS Hwang said Samsung is expected to take the top spot in HBM next year', ...SRC.counterpointSupercycle },
+      { claim: 'TrendForce estimates Samsung Foundry second at 5.9% of foundry revenue (the second quarter of 2026)', ...SRC.trendforceFoundry },
+      { claim: 'Counterpoint at 6.4% of the pure-foundry market (the third quarter of 2026)', ...SRC.counterpointFoundry },
+    ],
+    evidence: [
+      { label: 'Samsung Electronics, Samsung Semiconductor sustainability page, five Korean manufacturing sites (undated; read 1 December 2026)', url: 'https://semiconductor.samsung.com/sustainability/planet/' },
+    ],
+    lastReviewed: MAPPER_NODES_REWRITTEN_REVIEWED,
     affects: ['ai-accelerators', 'consumer-devices', 'networking'],
   },
   {
     id: 'sk-hynix-icheon',
-    name: 'SK Hynix Icheon',
+    name: 'SK hynix (Icheon)',
     coordinates: [127.4350, 37.2795],
     type: 'Fab',
     risk: 'High',
-    details: 'Major DRAM producer. Critical for HBM (High Bandwidth Memory) for AI.',
-    impact: 'AI training hardware shortage, memory price spikes.',
-    marketShare: '28% of global DRAM',
+    details:
+      'NVIDIA’s annual report names SK hynix among its memory suppliers. Counterpoint’s second-quarter 2026 estimate put SK hynix top in high-bandwidth memory (HBM) with a 50% revenue share, down from 64% in the same period a year earlier. SK hynix said in September 2024 that it runs three fabs at its headquarters in Icheon, the most recent (M16, built in 2021) mainly for dynamic random-access memory (DRAM).',
+    impact: 'An accelerator that uses SK hynix HBM depends on its supply.',
+    marketShare: '50% of HBM revenue in Q2 2026 (Counterpoint estimate). Not a DRAM share.',
     country: 'South Korea',
-    dependencies: ['asml-veldhoven', 'neon-ukraine'],
     riskProfile: { exposure: 9, substitutability: 7, leadTime: 8, geopolitical: 6 },
-    leadTime: 'HBM commitments are capacity-constrained and usually locked far ahead of demand.',
-    substitutability: 'Low for AI accelerator packages tied to specific HBM generations.',
-    mitigationOptions: ['Map HBM generation exposure', 'Confirm allocation through accelerator vendor', 'Create fallbacks for non-HBM compute workloads'],
-    supplierQuestions: ['Which accelerators require SK Hynix HBM?', 'Are HBM allocations committed or forecast-only?', 'What lower-memory alternatives preserve operations?'],
-    signalsToWatch: ['HBM3E/HBM4 qualification news', 'Nvidia/SK Hynix supply agreements', 'Korean memory export and capex signals'],
-    evidence: [SOURCE_OECD_2025],
-    lastReviewed: MAPPER_DATA_REVIEWED,
-    confidence: 'Medium',
+    leadTime: 'No lead time or contract position for SK hynix is given here.',
+    substitutability: 'Counterpoint’s table shows two other HBM suppliers; whether a product can switch is for the buyer to ask.',
+    mitigationOptions: ['Map which accelerators use SK hynix HBM; ask for allocation evidence from the accelerator vendor.'],
+    supplierQuestions: [
+      'Which accelerators in our estate use SK hynix HBM?',
+      'Is the allocation committed or forecast-only?',
+    ],
+    signalsToWatch: ['Counterpoint’s next HBM table; Counterpoint’s MS Hwang said on 5 November 2026 that Samsung is expected to take the top spot in HBM next year.'],
+    dependencies: ['asml-veldhoven'],
+    claimSources: [
+      { claim: 'NVIDIA’s annual report names SK hynix among its memory suppliers', ...SRC.nvidia10k },
+      { claim: 'Counterpoint’s second-quarter 2026 estimate put SK hynix top in high-bandwidth memory (HBM) with a 50% revenue share, down from 64% in the same period a year earlier', ...SRC.counterpointHbm },
+      { claim: 'SK hynix said in September 2024 that it runs three fabs at its headquarters in Icheon, the most recent (M16, built in 2021) mainly for dynamic random-access memory (DRAM)', ...SRC.skHynixWhereMade },
+      { claim: 'Counterpoint’s MS Hwang said on 5 November 2026 that Samsung is expected to take the top spot in HBM next year', ...SRC.counterpointSupercycle },
+    ],
+    lastReviewed: MAPPER_NODES_REWRITTEN_REVIEWED,
     affects: ['ai-accelerators'],
   },
   {
@@ -294,7 +399,6 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
     marketShare: 'Key EU production node',
     country: 'Ireland',
     lastReviewed: MAPPER_DATA_REVIEWED,
-    dependencies: ['asml-veldhoven', 'amat-santaclara'],
   },
   {
     id: 'intel-oregon',
@@ -306,7 +410,6 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
     impact: 'Slowed Intel node development, competitive disadvantage.',
     country: 'USA',
     lastReviewed: MAPPER_DATA_REVIEWED,
-    dependencies: ['asml-veldhoven', 'amat-santaclara'],
   },
   {
     id: 'globalfoundries-dresden',
@@ -319,32 +422,68 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
     marketShare: 'Key automotive supplier',
     country: 'Germany',
     lastReviewed: MAPPER_DATA_REVIEWED,
-    dependencies: ['asml-veldhoven', 'amat-santaclara'],
   },
   {
     id: 'tsmc-arizona',
     name: 'TSMC Arizona',
     coordinates: [-112.0740, 33.4484],
     type: 'Fab',
-    risk: 'Low',
-    details: 'US reshoring initiative. 4nm production planned.',
-    impact: 'Delayed US chip sovereignty timeline.',
-    marketShare: 'Future capacity',
+    risk: 'Medium',
+    details:
+      'TSMC’s annual report for 2025 says its first Arizona fab entered high volume production in the fourth quarter of 2024, and that it expects its second fab to enter high volume manufacturing in the second half of 2027. NVIDIA’s blog, as updated on 5 August 2026, says the TSMC factory in Phoenix is manufacturing NVIDIA Blackwell wafers in volume.\n\n' +
+      'As reported in April and July 2026, chips made at TSMC’s Arizona fab are sent to Taiwan to be packaged. CNBC (8 April 2026) said TSMC sends 100% of chips to Taiwan to be packaged, even those made at its plant in Phoenix. Tom’s Hardware (6 July 2026) said every Blackwell die leaving TSMC’s Arizona fab still crosses the Pacific to be packaged, and that all of TSMC’s capacity for CoWoS, one of its advanced chip-packaging technologies, is in Taiwan. We found no later report, up to 28 November 2026, that this has changed.',
+    impact: 'A chip made in the US is not the same as a product packaged in the US. For chips from TSMC’s Arizona fab, the reported route still crosses to Taiwan before the product is finished.',
     country: 'USA',
-    lastReviewed: MAPPER_DATA_REVIEWED,
-    dependencies: ['asml-veldhoven', 'amat-santaclara'],
+    leadTime: 'TSMC said in March 2025 that its US plan includes two advanced packaging facilities. In April 2026 TSMC’s Kevin Zhang said TSMC is going to build CoWoS and 3D-IC capability in Arizona before 2029 (Reuters, as reported by DatacenterDynamics), and AZ Big Media reported on 11 November 2026 that early construction has begun on TSMC Arizona’s first advanced packaging facility. These are plans and construction, not production.',
+    substitutability: 'The reported route for chips from TSMC’s Arizona fab runs through TSMC’s CoWoS capacity in Taiwan, so an Arizona fab does not by itself give a second packaging option.',
+    mitigationOptions: [
+      'Ask where each chip is made and where it is packaged: two different questions.',
+      'Ask whether “made in the US” claims cover packaging.',
+    ],
+    supplierQuestions: [
+      'Is this chip made at TSMC’s Arizona fab?',
+      'Where is it packaged, and by whom?',
+      'Has that changed since the last report?',
+    ],
+    signalsToWatch: ['Any TSMC statement on its Arizona expansion; any report that TSMC’s Arizona output is packaged in the US; TSMC’s second-fab volume production date (the second half of 2027 in its annual report for 2025).'],
+    claimSources: [
+      { claim: 'TSMC’s annual report for 2025 says its first Arizona fab entered high volume production in the fourth quarter of 2024', ...SRC.tsmcAnnualReport },
+      { claim: 'NVIDIA’s blog, as updated on 5 August 2026, says the TSMC factory in Phoenix is manufacturing NVIDIA Blackwell wafers in volume', ...SRC.nvidiaBlogBuildInAmerica },
+      { claim: 'CNBC (8 April 2026) said TSMC sends 100% of chips to Taiwan to be packaged, even those made at its plant in Phoenix', ...SRC.cnbcPackaging },
+      { claim: 'Tom’s Hardware (6 July 2026) said every Blackwell die leaving TSMC’s Arizona fab still crosses the Pacific to be packaged', ...SRC.tomsHardware },
+      { claim: 'TSMC said in March 2025 that its US plan includes two advanced packaging facilities', ...SRC.tsmcMarch2025 },
+      { claim: 'In April 2026 TSMC’s Kevin Zhang said TSMC is going to build CoWoS and 3D-IC capability in Arizona before 2029', ...SRC.dcdRoadmap },
+      { claim: 'AZ Big Media reported on 11 November 2026 that early construction has begun on TSMC Arizona’s first advanced packaging facility', ...SRC.azBigMedia },
+    ],
+    lastReviewed: MAPPER_NODES_REWRITTEN_REVIEWED,
+    confidence: 'Medium',
   },
   {
     id: 'micron-hiroshima',
-    name: 'Micron Hiroshima',
-    coordinates: [132.4553, 34.3853],
+    name: 'Micron',
+    coordinates: [120.9, 23.7],
     type: 'Fab',
     risk: 'Medium',
-    details: 'Advanced DRAM development and production facility.',
-    impact: 'DRAM technology development slowdown.',
-    country: 'Japan',
-    lastReviewed: MAPPER_DATA_REVIEWED,
-    dependencies: ['tokyo-electron', 'sumco-japan'],
+    details:
+      'NVIDIA’s annual report names Micron among its memory suppliers. Counterpoint’s second-quarter 2026 estimate gives Micron 18% of high-bandwidth memory (HBM) revenue. In its prepared remarks of 30 September 2026 Micron said it has completed agreements for the vast majority of its calendar 2027 HBM bit supply, with significant price increases year on year. It also said it continues to ramp HBM4, and that its HBM advanced packaging facility in Singapore expects initial output in early calendar 2027. Micron’s annual report says it is modernising and expanding its existing production capacity for dynamic random-access memory (DRAM) and HBM products in Taiwan. It also says that in July 2026 it broke ground on a cleanroom project at its Hiroshima manufacturing facility to support future DRAM technology transitions, including HBM, with initial output expected in late calendar 2028.',
+    impact: 'If Micron’s 2027 HBM is largely agreed, a buyer outside those agreements may be asking for supply that is already spoken for. This applies to Micron’s own supply only.',
+    marketShare: '18% of HBM revenue in Q2 2026 (Counterpoint estimate).',
+    country: 'Taiwan',
+    leadTime: 'Micron’s 2027 HBM supply is mostly agreed as of 30 September 2026 (Micron’s statement).',
+    substitutability: 'Not assessed.',
+    mitigationOptions: ['Ask accelerator vendors whether their HBM comes from Micron and what has been agreed for 2027.'],
+    supplierQuestions: [
+      'Does this product use Micron HBM?',
+      'What is agreed for 2027 and who holds the risk if it falls short?',
+    ],
+    signalsToWatch: ['Micron’s next quarterly results; HBM4 ramp; the Singapore packaging facility’s first output (expected early calendar 2027).'],
+    claimSources: [
+      { claim: 'NVIDIA’s annual report names Micron among its memory suppliers', ...SRC.nvidia10k },
+      { claim: 'Counterpoint’s second-quarter 2026 estimate gives Micron 18% of high-bandwidth memory (HBM) revenue', ...SRC.counterpointHbm },
+      { claim: 'In its prepared remarks of 30 September 2026 Micron said it has completed agreements for the vast majority of its calendar 2027 HBM bit supply, with significant price increases year on year', ...SRC.micronRemarks },
+      { claim: 'Micron’s annual report says it is modernising and expanding its existing production capacity for dynamic random-access memory (DRAM) and HBM products in Taiwan', ...SRC.micron10k },
+    ],
+    lastReviewed: MAPPER_NODES_REWRITTEN_REVIEWED,
   },
 
   // === MATERIALS ===
@@ -446,19 +585,33 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
     coordinates: [5.4100, 51.4100],
     type: 'Equipment',
     risk: 'High',
-    details: 'Sole source for EUV lithography machines. No alternative exists.',
-    impact: 'Complete halt of advanced node development globally.',
-    marketShare: '100% of EUV systems',
+    details:
+      'ASML says extreme ultraviolet (EUV) lithography uses light with a wavelength of 13.5 nanometres, and that the shorter the wavelength, the smaller the microchip features that can be printed. In short, EUV lithography prints chip patterns onto a wafer using light.\n\n' +
+      'ASML’s annual report for 2025 says ASML is currently the world’s only manufacturer of EUV lithography systems. Its own manufacturing includes Veldhoven, Netherlands. It calls Carl Zeiss SMT its sole supplier of lenses, mirrors, illuminators, collectors and other critical optical components, under an exclusive arrangement.',
+    impact: 'A fab that needs EUV tools depends on this one maker for them.',
+    marketShare: 'ASML: currently the world’s only manufacturer of EUV lithography systems (ASML’s own statement).',
     country: 'Netherlands',
-    dependencies: ['zeiss-oberkochen', 'trumpf-germany'],
+    dependencies: ['zeiss-oberkochen'],
     riskProfile: { exposure: 10, substitutability: 10, leadTime: 10, geopolitical: 7 },
-    leadTime: 'EUV capacity is governed by specialised machines, subcomponents, and long installation cycles.',
-    substitutability: 'Very low; no practical alternative exists for advanced EUV lithography.',
-    mitigationOptions: ['Separate EUV-dependent products from mature-node products', 'Track foundry tool allocation and install base', 'Model delayed node migration scenarios'],
-    supplierQuestions: ['Which products require EUV layers?', 'What tool-capacity assumptions sit behind supplier forecasts?', 'What happens if node migration slips by 12-24 months?'],
-    signalsToWatch: ['ASML backlog and shipment commentary', 'Export control changes', 'High-NA adoption timing'],
-    evidence: [SOURCE_DELOITTE, SOURCE_OECD_2025],
-    lastReviewed: MAPPER_DATA_REVIEWED,
+    leadTime: 'No lead time is given here. One supply limit that ASML names sits upstream, at Zeiss (see the Zeiss panel).',
+    substitutability: 'ASML says it is currently the only EUV maker, so within EUV there is no second maker in ASML’s own account. Mature-node products that do not need EUV are a separate question.',
+    mitigationOptions: [
+      'Find which of your products need EUV-made chips.',
+      'Separate those from mature-node products.',
+      'Ask suppliers what happens to deliveries if a node migration slips.',
+    ],
+    supplierQuestions: [
+      'Which of our products need EUV-made chips?',
+      'What tool-capacity assumptions sit behind our supplier’s forecast?',
+      'What if a node migration slips by a year?',
+    ],
+    signalsToWatch: ['ASML’s next annual report and quarterly results.'],
+    claimSources: [
+      { claim: 'ASML’s annual report for 2025 says ASML is currently the world’s only manufacturer of EUV lithography systems', ...SRC.asmlAnnualReport },
+      { claim: 'It calls Carl Zeiss SMT its sole supplier of lenses, mirrors, illuminators, collectors and other critical optical components, under an exclusive arrangement', ...SRC.asmlAnnualReport },
+      { claim: 'ASML says extreme ultraviolet (EUV) lithography uses light with a wavelength of 13.5 nanometres', ...SRC.asmlLithographyPage },
+    ],
+    lastReviewed: MAPPER_NODES_REWRITTEN_REVIEWED,
     confidence: 'High',
     affects: ['ai-accelerators', 'consumer-devices', 'networking'],
   },
@@ -500,22 +653,31 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
   },
   {
     id: 'zeiss-oberkochen',
-    name: 'ZEISS Oberkochen',
+    name: 'Carl Zeiss SMT (Oberkochen, Wetzlar)',
     coordinates: [10.0958, 48.7837],
     type: 'Equipment',
     risk: 'High',
-    details: 'Sole supplier of EUV optics for ASML. Extreme precision manufacturing.',
-    impact: "ASML's EUV production halts without ZEISS optics.",
-    marketShare: '100% of EUV optics',
+    details:
+      'ASML’s annual report calls Carl Zeiss SMT its sole supplier of lenses, mirrors, illuminators, collectors and other critical optical components, under an exclusive arrangement. It says Carl Zeiss SMT is its single supplier of optical columns for lithography systems, with ASML its single customer, and that Zeiss can develop and produce these only in limited numbers and only through facilities in Oberkochen and Wetzlar, Germany. ' +
+      'Zeiss says the extreme ultraviolet (EUV) lithography optics from its Semiconductor Manufacturing Technology segment, which it describes as the most precise mirrors with mechatronic systems, are a crucial part of the EUV systems built by ASML (1 April 2025).',
+    impact: 'ASML names Zeiss as its only source of these optics, so ASML’s output depends partly on Zeiss’s output.',
+    marketShare: 'Sole supplier of ASML’s critical optical components, per ASML’s annual report.',
     country: 'Germany',
     riskProfile: { exposure: 9, substitutability: 10, leadTime: 10, geopolitical: 3 },
-    leadTime: 'Precision optics capacity cannot be duplicated quickly.',
-    substitutability: 'Very low; effectively a sole-source EUV subsystem.',
-    mitigationOptions: ['Treat ASML exposure as a sub-tier European dependency', 'Monitor optics capacity expansion', 'Avoid assuming foundry diversification removes EUV exposure'],
-    supplierQuestions: ['Does foundry capacity rely on new EUV installs?', 'Which fabs are exposed to High-NA transition timing?', 'What mature-node fallback exists?'],
-    signalsToWatch: ['ZEISS SMT capacity signals', 'ASML EUV shipment cadence', 'High-NA optics production updates'],
-    evidence: [SOURCE_DELOITTE, SOURCE_OECD_2025],
-    lastReviewed: MAPPER_DATA_REVIEWED,
+    leadTime: 'Zeiss can produce optical columns only in limited numbers, at two sites (ASML’s statement). No lead time is given here.',
+    substitutability: 'ASML calls Zeiss its sole supplier under an exclusive arrangement; this panel names no other source.',
+    mitigationOptions: [
+      'Treat ASML exposure as a dependency on a second company.',
+      'Avoid assuming that diversifying foundries removes exposure to EUV tools.',
+    ],
+    supplierQuestions: ['Does our supplier’s capacity plan rely on new EUV tool installs?'],
+    signalsToWatch: ['ASML’s statements on its optics supply; any change in the exclusive arrangement.'],
+    claimSources: [
+      { claim: 'ASML’s annual report calls Carl Zeiss SMT its sole supplier of lenses, mirrors, illuminators, collectors and other critical optical components, under an exclusive arrangement', ...SRC.asmlAnnualReport },
+      { claim: 'Zeiss can develop and produce these only in limited numbers and only through facilities in Oberkochen and Wetzlar, Germany', ...SRC.asmlAnnualReport },
+      { claim: 'Zeiss says the extreme ultraviolet (EUV) lithography optics from its Semiconductor Manufacturing Technology segment, which it describes as the most precise mirrors with mechatronic systems, are a crucial part of the EUV systems built by ASML (1 April 2025)', ...SRC.zeissEuv },
+    ],
+    lastReviewed: MAPPER_NODES_REWRITTEN_REVIEWED,
     confidence: 'High',
     affects: ['ai-accelerators', 'consumer-devices', 'networking'],
   },
@@ -544,16 +706,31 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
   // === DESIGN ===
   {
     id: 'nvidia-santaclara',
-    name: 'Nvidia Santa Clara',
+    name: 'NVIDIA (Santa Clara)',
     coordinates: [-121.9681, 37.3541],
     type: 'Design',
-    risk: 'Low',
-    details: 'AI accelerator architecture monopoly. GPU and AI chip design.',
-    impact: 'AI development slowdown, market volatility.',
-    marketShare: '80%+ of AI accelerators',
+    risk: 'Medium',
+    details:
+      'NVIDIA describes a “fabless and contracting manufacturing strategy”. Its annual report names TSMC and Samsung as foundries that produce its wafers; SK hynix, Micron and Samsung as memory suppliers; and CoWoS (one of TSMC’s advanced chip-packaging technologies) as its packaging technology. It also names Hon Hai (Foxconn), Wistron and Fabrinet among the contract manufacturers that perform assembly, testing and packaging of final products. It says its supply chain is currently mainly concentrated in Asia and that it is expanding into the US and Latin America.\n\n' +
+      'A wafer is, in NVIDIA’s words, “the base material for semiconductors”. It is not a finished chip: it still goes through layering, patterning, etching and dicing.',
+    impact: 'The company that designs the chip is the one visible name; the layers below it are the ones this tool maps.',
     country: 'USA',
-    lastReviewed: MAPPER_DATA_REVIEWED,
-    dependencies: ['tsmc-hsinchu', 'sk-hynix-icheon'],
+    dependencies: [
+      'tsmc-hsinchu',
+      'samsung-pyeongtaek',
+      'sk-hynix-icheon',
+      'micron-hiroshima',
+      'tsmc-cowos',
+      'tsmc-arizona',
+      'ibiden',
+      'other-nvidia-substrate-makers',
+      'amkor-arizona',
+    ],
+    claimSources: [
+      { claim: 'NVIDIA describes a “fabless and contracting manufacturing strategy”', ...SRC.nvidia10k },
+      { claim: 'A wafer is, in NVIDIA’s words, “the base material for semiconductors”', ...SRC.nvidiaBlogWafer },
+    ],
+    lastReviewed: MAPPER_NODES_REWRITTEN_REVIEWED,
   },
   {
     id: 'amd-santaclara',
@@ -565,7 +742,6 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
     impact: 'Reduced competition in processor market.',
     country: 'USA',
     lastReviewed: MAPPER_DATA_REVIEWED,
-    dependencies: ['tsmc-hsinchu'],
   },
   {
     id: 'arm-cambridge',
@@ -590,7 +766,6 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
     marketShare: '30% of mobile SoCs',
     country: 'USA',
     lastReviewed: MAPPER_DATA_REVIEWED,
-    dependencies: ['tsmc-hsinchu', 'samsung-pyeongtaek'],
   },
   {
     id: 'broadcom-sanjose',
@@ -602,73 +777,199 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
     impact: 'Data centre and networking equipment delays.',
     country: 'USA',
     lastReviewed: MAPPER_DATA_REVIEWED,
-    dependencies: ['tsmc-hsinchu'],
   },
 
   // === PACKAGING AND SUBSTRATES ===
   {
     id: 'tsmc-cowos',
     name: 'TSMC CoWoS Packaging',
-    coordinates: [120.6839, 24.1477],
+    coordinates: [120.8760, 24.6850],
     type: 'Packaging',
     risk: 'High',
-    details: 'Advanced packaging capacity for AI accelerators. Logic dies and HBM are integrated here, making packaging throughput a direct AI hardware constraint.',
-    impact: 'AI accelerator supply is constrained even when front-end wafer capacity is available.',
-    marketShare: 'Dominant advanced AI packaging route',
+    details:
+      'NVIDIA’s annual report says it uses CoWoS, one of TSMC’s advanced chip-packaging technologies, for semiconductor packaging. On TSMC’s 15 October 2026 call, TSMC’s C.C. Wei said TSMC is in real-world production of 5x reticle-size packages and that he does not believe anybody else can do that today. He also said that “so far” CoWoS is still the number one choice for customers, although competitors offer a very competitive solution. As reported in July 2026, all of TSMC’s CoWoS capacity is in Taiwan. In June 2023 TSMC said its Advanced Backend Fab 6, in Zhunan Science Park, Miaoli, enables it to allocate capacity for CoWoS among other technologies.\n\n' +
+      'Micron describes high-bandwidth memory (HBM) as stacked memory that is integrated into a package alongside the central processing unit (CPU) or graphics processing unit (GPU) through a silicon interposer. An interposer is a component that connects chips within a package, typically between the chips and the package substrate.',
+    impact: 'If the chip’s wafers and its packaging come from different places or companies, ask about both.',
+    marketShare: 'TSMC says that, so far, CoWoS is still its customers’ number one choice (call of 15 October 2026).',
     country: 'Taiwan',
-    dependencies: ['tsmc-hsinchu', 'sk-hynix-icheon', 'abf-substrates-japan'],
+    dependencies: ['tsmc-hsinchu', 'tsmc-arizona', 'hbm-korea'],
     riskProfile: { exposure: 10, substitutability: 8, leadTime: 9, geopolitical: 9 },
-    leadTime: 'Advanced packaging capacity expansion requires specialist tools, substrate supply, and customer qualification.',
-    substitutability: 'Low for accelerator designs already qualified on CoWoS-like flows.',
-    mitigationOptions: ['Map accelerator exposure to packaging technology', 'Ask vendors whether constraint is wafer, HBM, or packaging', 'Prioritise workloads that can run on non-CoWoS hardware'],
-    supplierQuestions: ['Which package technology does the accelerator use?', 'Is delivery constrained by CoWoS capacity?', 'What is the committed allocation versus forecast demand?'],
-    signalsToWatch: ['TSMC advanced packaging capex', 'Nvidia and AMD accelerator allocation', 'Substrate shortage commentary'],
-    evidence: [SOURCE_OECD_2025],
-    lastReviewed: MAPPER_DATA_REVIEWED,
+    leadTime: 'TSMC says it is building 13 leading-edge and advanced packaging fabs in Taiwan over the next several years.',
+    substitutability: 'TSMC itself says competitors offer a very competitive solution, but that so far CoWoS is still its customers’ number one choice. In our reading, treat a switch as a project in its own right.',
+    mitigationOptions: [
+      'Ask which packaging technology each accelerator uses.',
+      'Ask whether a delay would come from wafers, memory or packaging.',
+      'Identify which workloads can run on hardware that does not use CoWoS.',
+    ],
+    supplierQuestions: [
+      'Which package technology does this accelerator use?',
+      'Is delivery limited by packaging capacity?',
+      'What is committed to us, and what is forecast?',
+    ],
+    signalsToWatch: ['TSMC’s next call on packaging capacity and its overseas fabs; reports of US packaging for TSMC’s Arizona output; NVIDIA and Amkor’s joint interposer target for the end of 2028 (see Amkor).'],
+    claimSources: [
+      { claim: 'NVIDIA’s annual report says it uses CoWoS, one of TSMC’s advanced chip-packaging technologies, for semiconductor packaging', ...SRC.nvidia10k },
+      { claim: 'On TSMC’s 15 October 2026 call, TSMC’s C.C. Wei said TSMC is in real-world production of 5x reticle-size packages', ...SRC.tsmcCall },
+      { claim: 'As reported in July 2026, all of TSMC’s CoWoS capacity is in Taiwan', ...SRC.tomsHardware },
+      { claim: 'In June 2023 TSMC said its Advanced Backend Fab 6, in Zhunan Science Park, Miaoli, enables it to allocate capacity for CoWoS among other technologies', ...SRC.tsmcFab6Release },
+      { claim: 'An interposer is a component that connects chips within a package, typically between the chips and the package substrate', ...SRC.semiUclaRoadmap },
+    ],
+    evidence: [
+      { label: 'Micron, HBM product page (undated; read 28 November 2026)', url: 'https://www.micron.com/products/memory/hbm' },
+    ],
+    lastReviewed: MAPPER_NODES_REWRITTEN_REVIEWED,
     confidence: 'Medium',
     affects: ['ai-accelerators'],
   },
   {
     id: 'abf-substrates-japan',
-    name: 'ABF Substrate Film',
-    coordinates: [139.7671, 35.6812],
+    name: 'Ajinomoto (ABF film)',
+    coordinates: [139.7029, 35.5308],
     type: 'Material',
-    risk: 'High',
-    details: 'Critical build-up film used in high-performance chip packages. Substrate shortages can throttle server CPUs, GPUs, and networking silicon.',
-    impact: 'Packaging bottlenecks and delayed high-end compute/networking hardware.',
-    marketShare: 'Highly concentrated specialist material',
+    risk: 'Medium',
+    details:
+      'Ajinomoto says its ABF film has held a global market share of over 95% since its 1999 launch. At an investor update on 30 June 2026 it said it has no concerns about its supply system and can meet current demand with ample capacity to spare. It makes ABF varnish at two Japanese sites, Gunma and Kawasaki, on a single eight-hour shift, and plans a third base in Kani City, Gifu, for demand beyond 2030.\n\n' +
+      'Ajinomoto describes Ajinomoto Build-up Film (ABF) as an insulating material: inside a package substrate are layers of wiring, and ABF is incorporated to cover this wiring. In short, it is the insulating film that covers the wiring layers inside a chip package’s substrate.\n\n' +
+      'The SEMI and UCLA CHIPS roadmap says the package substrate traditionally served the functions of connecting the chips to the circuit-board motherboard and providing a stable base to assemble one or more components; with 2.5D architectures and chiplets, substrates in some cases also connect chips to each other.',
+    impact: 'Almost all of one input to package substrates, by the maker’s own account, comes from one company. On 30 June 2026 the maker said it can meet current demand with ample capacity to spare.',
+    marketShare: 'Ajinomoto says ABF has held a global market share of over 95% since its 1999 launch (Ajinomoto’s own figure).',
     country: 'Japan',
     riskProfile: { exposure: 8, substitutability: 8, leadTime: 8, geopolitical: 4 },
-    leadTime: 'Substrate material and package qualification normally move on multi-quarter timelines.',
-    substitutability: 'Low for already-qualified high-performance packages.',
-    mitigationOptions: ['Ask suppliers about package substrate allocation', 'Separate standard PCB risk from advanced package substrate risk', 'Monitor substrate vendor expansion'],
-    supplierQuestions: ['Which package substrate is used?', 'Are alternative substrate suppliers qualified?', 'What is the substrate allocation policy under shortage?'],
-    signalsToWatch: ['ABF substrate pricing', 'Package substrate capex', 'AI server lead-time changes'],
-    evidence: [SOURCE_OECD_2025, SOURCE_CSET],
-    lastReviewed: MAPPER_DATA_REVIEWED,
+    leadTime: 'The planned third base is for demand beyond 2030. No other timing is given here.',
+    substitutability: 'Not assessed. This panel does not say whether another film is qualified.',
+    mitigationOptions: ['Ask substrate suppliers which film they use and whether a second film is qualified.'],
+    supplierQuestions: [
+      'Which substrate film does this package use?',
+      'Is a second source qualified?',
+    ],
+    signalsToWatch: ['Ajinomoto’s next results presentation; progress on the Gifu third base.'],
+    claimSources: [
+      { claim: 'Ajinomoto says its ABF film has held a global market share of over 95% since its 1999 launch', ...SRC.ajinomotoStories },
+      { claim: 'At an investor update on 30 June 2026 it said it has no concerns about its supply system and can meet current demand with ample capacity to spare', ...SRC.ajinomotoUpdate },
+      { claim: 'Ajinomoto describes Ajinomoto Build-up Film (ABF) as an insulating material', ...SRC.ajinomotoStories },
+      { claim: 'The SEMI and UCLA CHIPS roadmap says the package substrate traditionally served the functions of connecting the chips to the circuit-board motherboard', ...SRC.semiUclaRoadmap },
+    ],
+    lastReviewed: MAPPER_NODES_REWRITTEN_REVIEWED,
     confidence: 'Medium',
     affects: ['ai-accelerators', 'networking'],
   },
   {
     id: 'hbm-korea',
-    name: 'HBM Supply Cluster',
-    coordinates: [127.7669, 35.9078],
+    name: 'HBM supply: three vendors in Counterpoint’s table',
+    // Non-geographic summary node. The marker is parked in open sea, away from
+    // any country, so it reads as no place; the panel's country says so too.
+    coordinates: [134, 20],
     type: 'Packaging',
     risk: 'High',
-    details: 'High Bandwidth Memory supply is concentrated among a small number of memory vendors and tightly coupled to AI accelerator packaging.',
-    impact: 'AI systems become memory-bound or unavailable even when logic dies are manufactured.',
-    marketShare: 'Concentrated HBM supply base',
-    country: 'South Korea',
-    dependencies: ['sk-hynix-icheon', 'samsung-pyeongtaek', 'micron-hiroshima'],
+    details:
+      'High-bandwidth memory (HBM) is stacked memory: Micron describes it as multiple dynamic random-access memory (DRAM) dies stacked vertically, integrated alongside the central processing unit (CPU) or graphics processing unit (GPU) through a silicon interposer. NVIDIA’s annual report says it buys memory from SK hynix, Micron and Samsung.',
+    impact: 'An accelerator needs memory as well as logic, so memory supply can set delivery as much as the chip’s own wafers.',
+    marketShare: 'Counterpoint estimates HBM revenue shares in the second quarter of 2026 at SK hynix 50%, Samsung 33% and Micron 18% (as published; they add to 101). On 5 November 2026 Counterpoint’s MS Hwang said Samsung is expected to take the top spot in HBM next year.',
+    country: 'Non-geographic',
     riskProfile: { exposure: 10, substitutability: 7, leadTime: 8, geopolitical: 6 },
-    leadTime: 'HBM generation changes require design qualification and package integration.',
-    substitutability: 'Low for specific accelerator SKUs; medium across broader compute strategy.',
-    mitigationOptions: ['Avoid planning solely around one accelerator SKU', 'Confirm HBM generation and allocation', 'Create workload fallbacks for lower-bandwidth hardware'],
-    supplierQuestions: ['Which HBM generation is used?', 'Who owns memory allocation risk?', 'Can the workload run on alternative accelerators?'],
-    signalsToWatch: ['HBM3E/HBM4 supply agreements', 'Memory vendor capex', 'AI accelerator shipment revisions'],
-    evidence: [SOURCE_OECD_2025],
-    lastReviewed: MAPPER_DATA_REVIEWED,
+    leadTime: 'Micron says it has completed agreements for the vast majority of its calendar 2027 HBM bit supply (30 September 2026). That is Micron’s own supply. No contract position for SK hynix or Samsung is given here.',
+    substitutability: 'Three named suppliers in Counterpoint’s table. Whether a given accelerator can switch supplier depends on the product: ask.',
+    mitigationOptions: [
+      'Find out which HBM generation and which supplier each accelerator uses.',
+      'Ask who holds the allocation risk.',
+      'Identify workloads that could run on hardware with less memory bandwidth.',
+    ],
+    supplierQuestions: [
+      'Which HBM generation does this accelerator use?',
+      'Who owns the risk if memory supply falls short?',
+      'Is our allocation committed or forecast?',
+    ],
+    signalsToWatch: ['Counterpoint’s next HBM share table (the public one, as of 1 December 2026, ends at Q2 2026); Micron’s next quarterly results; the HBM4 ramps; Micron’s Singapore packaging output, expected in early calendar 2027.'],
+    claimSources: [
+      { claim: 'Counterpoint estimates HBM revenue shares in the second quarter of 2026 at SK hynix 50%, Samsung 33% and Micron 18%', ...SRC.counterpointHbm },
+      { claim: 'On 5 November 2026 Counterpoint’s MS Hwang said Samsung is expected to take the top spot in HBM next year', ...SRC.counterpointSupercycle },
+      { claim: 'Micron says it has completed agreements for the vast majority of its calendar 2027 HBM bit supply (30 September 2026)', ...SRC.micronRemarks },
+      { claim: 'NVIDIA’s annual report says it buys memory from SK hynix, Micron and Samsung', ...SRC.nvidia10k },
+    ],
+    evidence: [
+      { label: 'Micron, HBM product page (undated; read 28 November 2026)', url: 'https://www.micron.com/products/memory/hbm' },
+    ],
+    lastReviewed: MAPPER_NODES_REWRITTEN_REVIEWED,
     confidence: 'Medium',
+    affects: ['ai-accelerators'],
+  },
+  {
+    id: 'ibiden',
+    name: 'Ibiden (Gifu Prefecture)',
+    coordinates: [136.6, 35.47],
+    type: 'Packaging',
+    risk: 'High',
+    details:
+      'In its results call of 30 October 2026, Ibiden said it plans to double its capacity by 2030 against 2026 (its results slide labels this plan “Japan only”). It also said it would really need four to five times, so it expects supply to stay tight.\n\n' +
+      'It said that in high-end AI substrates the combined capacity of all suppliers is far below market demand, and that with panel-level packaging not progressing well there is no alternative technology.\n\n' +
+      'NVIDIA (21 October 2026) names Ibiden among the substrate suppliers whose agreements contribute to its plan to raise substrate capacity for its products by 2.5 times over three years.\n\n' +
+      'JPMorgan, as relayed by Commercial Times on 21 September 2026, judges that substrates are becoming one of AI customers’ main supply bottlenecks alongside advanced process nodes.\n\n' +
+      'The SEMI and UCLA CHIPS roadmap says the package substrate traditionally served the functions of connecting the chips to the circuit-board motherboard and providing a stable base to assemble one or more components; with 2.5D architectures and chiplets, substrates in some cases also connect chips to each other.',
+    impact: 'In our reading, the substrate makers are where Ibiden’s own words place the squeeze.',
+    country: 'Japan',
+    // Editorial sub-scores, not from the spec: the High label is the spec's; geopolitical 4 matches the other Japan-based substrate node (Ajinomoto).
+    riskProfile: { exposure: 8, substitutability: 7, leadTime: 8, geopolitical: 4 },
+    leadTime: 'Ibiden’s capacity doubling is a plan for 2030. NVIDIA’s plan to raise substrate capacity for its products by 2.5 times runs over three years. Both are announced, not shipped.',
+    substitutability: 'Ibiden says that, with panel-level packaging not progressing well, there is no alternative technology available. Other makers are named by NVIDIA (see the panel for the other NVIDIA-named substrate makers).',
+    mitigationOptions: ['Ask which substrate maker supplies the package; ask whether supply is committed.'],
+    supplierQuestions: [
+      'Which substrate maker is used in this product?',
+      'Are our units covered by a committed allocation?',
+    ],
+    signalsToWatch: ['Ibiden’s progress against the 2030 plan; NVIDIA’s updates on its 2.5 times substrate target; further analyst notes on substrate capacity.'],
+    claimSources: [
+      { claim: 'In its results call of 30 October 2026, Ibiden said it plans to double its capacity by 2030 against 2026', ...SRC.ibidenCall },
+      { claim: 'its results slide labels this plan “Japan only”', ...SRC.ibidenSlides },
+      { claim: 'NVIDIA (21 October 2026) names Ibiden among the substrate suppliers whose agreements contribute to its plan to raise substrate capacity for its products by 2.5 times over three years', ...SRC.nvidiaSupplyChainRelease },
+      { claim: 'JPMorgan, as relayed by Commercial Times on 21 September 2026, judges that substrates are becoming one of AI customers’ main supply bottlenecks', ...SRC.commercialTimes },
+      { claim: 'The SEMI and UCLA CHIPS roadmap says the package substrate traditionally served the functions of connecting the chips to the circuit-board motherboard', ...SRC.semiUclaRoadmap },
+      { claim: 'Ibiden (Gifu Prefecture)', ...SRC.ibidenOnoRelease },
+    ],
+    lastReviewed: MAPPER_NODES_REWRITTEN_REVIEWED,
+    affects: ['ai-accelerators'],
+  },
+  {
+    id: 'amkor-arizona',
+    name: 'Amkor (Peoria, Arizona; under construction)',
+    coordinates: [-112.25, 33.7],
+    type: 'Packaging',
+    risk: 'Medium',
+    details:
+      'Amkor says its Arizona facility, in north Peoria at the Peoria Innovation Core, will specialise in advanced packaging and test technologies. The City of Peoria says Amkor broke ground there on 6 October 2025 and, on 8 September 2026, announced phase 2 of its advanced packaging and test campus, raising its planned investment from $7 billion to $12 billion. On its 26 October 2026 call Amkor’s chief financial officer (CFO) said Phase 1 construction remains on schedule for completion by the end of 2027, and Amkor said Phase 2 is expected to break ground in late 2027.',
+    impact: 'Until it is built and qualified, this campus does not change where chips from TSMC’s Arizona fab are packaged.',
+    country: 'USA',
+    leadTime: 'Phase 1 completion by the end of 2027 (Amkor’s CFO, 26 October 2026). In October 2025 Amkor had expected completion in mid-2027; Amkor now calls the end-2027 date on schedule.',
+    substitutability: 'Not assessed. This panel gives no figure for Amkor’s current capacity.',
+    supplierQuestions: ['Is any of this product’s packaging planned for Amkor’s Arizona campus, and from when?'],
+    signalsToWatch: ['Phase 1 completion (end of 2027); Phase 2 groundbreaking (late 2027). Amkor’s chief executive officer said on its 26 October 2026 call that packaging is becoming one of the key bottlenecks, with customers working to secure capacity into 2027 and even 2028.'],
+    claimSources: [
+      { claim: 'On its 26 October 2026 call Amkor’s chief financial officer (CFO) said Phase 1 construction remains on schedule for completion by the end of 2027', ...SRC.amkorCall },
+    ],
+    evidence: [
+      { label: 'Amkor, Arizona page (read 28 November 2026)', url: 'https://amkor.com/amkor-technology-arizona/' },
+      { label: 'City of Peoria, Amkor page', url: 'https://www.peoriaaz.gov/government/mayor-and-city-council/priorities/economic-development/amkor-technology' },
+      { label: 'Arizona Commerce Authority, Peoria profile', url: 'https://apps.azcommerce.com/profiles/96/Peoria' },
+      { label: 'Amkor Q3 2026 call, 26 October 2026 (The Motley Fool’s transcript)', url: 'https://www.fool.com/earnings/call-transcripts/2026/10/26/amkor-amkr-q3-2026-earnings-call-transcript/' },
+    ],
+    lastReviewed: MAPPER_NODES_REWRITTEN_REVIEWED,
+    affects: ['ai-accelerators'],
+  },
+  {
+    id: 'other-nvidia-substrate-makers',
+    name: 'Other NVIDIA-named substrate makers: Samsung Electro-Mechanics, Unimicron',
+    // Non-geographic: no location row exists for either company, so no marker.
+    type: 'Packaging',
+    risk: 'Medium',
+    details:
+      'NVIDIA (21 October 2026) names Samsung Electro-Mechanics and Unimicron, with Ibiden, among the substrate suppliers whose agreements contribute to its plan to raise substrate capacity for its products by 2.5 times over three years; it adds that more agreements are underway. That is a plan for NVIDIA’s products, not the whole market.\n\n' +
+      'The SEMI and UCLA CHIPS roadmap says the package substrate traditionally served the functions of connecting the chips to the circuit-board motherboard and providing a stable base to assemble one or more components; with 2.5D architectures and chiplets, substrates in some cases also connect chips to each other.',
+    impact: '',
+    country: 'Multiple',
+    claimSources: [
+      { claim: 'NVIDIA (21 October 2026) names Samsung Electro-Mechanics and Unimicron, with Ibiden, among the substrate suppliers whose agreements contribute to its plan to raise substrate capacity for its products by 2.5 times over three years', ...SRC.nvidiaSupplyChainRelease },
+      { claim: 'The SEMI and UCLA CHIPS roadmap says the package substrate traditionally served the functions of connecting the chips to the circuit-board motherboard', ...SRC.semiUclaRoadmap },
+    ],
+    lastReviewed: MAPPER_NODES_REWRITTEN_REVIEWED,
     affects: ['ai-accelerators'],
   },
 
@@ -720,59 +1021,37 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
 // --- Supply Chain Connections ---
 
 export const SUPPLY_CHAIN_CONNECTIONS: SupplyChainConnection[] = [
-  // Materials to Fabs
-  { from: 'neon-ukraine', to: 'tsmc-hsinchu', type: 'material', label: 'Neon gas' },
-  { from: 'neon-ukraine', to: 'tsmc-tainan', type: 'material', label: 'Neon gas' },
-  { from: 'neon-ukraine', to: 'samsung-pyeongtaek', type: 'material', label: 'Neon gas' },
-  { from: 'neon-ukraine', to: 'sk-hynix-icheon', type: 'material', label: 'Neon gas' },
-  { from: 'sumco-japan', to: 'tsmc-hsinchu', type: 'material', label: 'Silicon wafers' },
-  { from: 'sumco-japan', to: 'micron-hiroshima', type: 'material', label: 'Silicon wafers' },
-  { from: 'photoresist-japan', to: 'tsmc-hsinchu', type: 'material', label: 'EUV photoresist' },
-  { from: 'photoresist-japan', to: 'samsung-pyeongtaek', type: 'material', label: 'EUV photoresist' },
-  { from: 'siltronic-germany', to: 'globalfoundries-dresden', type: 'material', label: 'Silicon wafers' },
-  { from: 'siltronic-germany', to: 'intel-ireland', type: 'material', label: 'Silicon wafers' },
-  { from: 'palladium-russia', to: 'samsung-pyeongtaek', type: 'material', label: 'Palladium' },
+  // Only links a verified row backs (node-content spec, section 9: L1 to L11,
+  // L13, L15, L16). The page shows no connection labels, so each line has to be
+  // true as a bare "supplies"; where a date or a plan matters it is in the
+  // node's name or panel text. Links with no row were removed, not relabelled,
+  // and come back only when a row supports them. Never add an ASML to TSMC
+  // line: no verified row backs current EUV supply to TSMC (L14).
 
-  // Equipment to Fabs
-  { from: 'asml-veldhoven', to: 'tsmc-hsinchu', type: 'equipment', label: 'EUV systems' },
-  { from: 'asml-veldhoven', to: 'tsmc-tainan', type: 'equipment', label: 'EUV systems' },
-  { from: 'asml-veldhoven', to: 'samsung-pyeongtaek', type: 'equipment', label: 'EUV systems' },
-  { from: 'asml-veldhoven', to: 'intel-ireland', type: 'equipment', label: 'EUV systems' },
-  { from: 'asml-veldhoven', to: 'intel-oregon', type: 'equipment', label: 'EUV systems' },
-  { from: 'asml-veldhoven', to: 'sk-hynix-icheon', type: 'equipment', label: 'EUV systems' },
-  { from: 'amat-santaclara', to: 'tsmc-hsinchu', type: 'equipment', label: 'Deposition/Etch' },
-  { from: 'amat-santaclara', to: 'intel-ireland', type: 'equipment', label: 'Deposition/Etch' },
-  { from: 'amat-santaclara', to: 'globalfoundries-dresden', type: 'equipment', label: 'Deposition/Etch' },
-  { from: 'lam-fremont', to: 'samsung-pyeongtaek', type: 'equipment', label: 'Memory etch' },
-  { from: 'lam-fremont', to: 'sk-hynix-icheon', type: 'equipment', label: 'Memory etch' },
-  { from: 'lam-fremont', to: 'micron-hiroshima', type: 'equipment', label: 'Memory etch' },
-  { from: 'tokyo-electron', to: 'tsmc-hsinchu', type: 'equipment', label: 'Coater/Developer' },
-  { from: 'tokyo-electron', to: 'micron-hiroshima', type: 'equipment', label: 'Coater/Developer' },
+  // Wafers, memory and packaging into the designer
+  { from: 'tsmc-hsinchu', to: 'nvidia-santaclara', type: 'product', label: 'Wafers' },
+  { from: 'samsung-pyeongtaek', to: 'nvidia-santaclara', type: 'product', label: 'Wafers; memory' },
+  { from: 'sk-hynix-icheon', to: 'nvidia-santaclara', type: 'product', label: 'Memory' },
+  { from: 'micron-hiroshima', to: 'nvidia-santaclara', type: 'product', label: 'Memory' },
+  { from: 'tsmc-cowos', to: 'nvidia-santaclara', type: 'packaging', label: 'CoWoS packaging' },
+  { from: 'tsmc-arizona', to: 'nvidia-santaclara', type: 'product', label: 'Blackwell wafers, in volume (NVIDIA, as updated 5 August 2026)' },
 
-  // ASML dependencies
-  { from: 'zeiss-oberkochen', to: 'asml-veldhoven', type: 'equipment', label: 'EUV optics' },
-  { from: 'trumpf-germany', to: 'asml-veldhoven', type: 'equipment', label: 'EUV lasers' },
+  // Into TSMC's CoWoS packaging
+  { from: 'tsmc-arizona', to: 'tsmc-cowos', type: 'product', label: 'Sent to Taiwan to be packaged (reported April and July 2026)' },
+  { from: 'tsmc-hsinchu', to: 'tsmc-cowos', type: 'product', label: 'TSMC’s own packaging' },
+  // The HBM node is non-geographic (country "Non-geographic", marker in open
+  // sea). Draw this line only while that stays true, and never from a named
+  // SK hynix, Samsung or Micron node: no row places HBM at those sites.
+  { from: 'hbm-korea', to: 'tsmc-cowos', type: 'packaging', label: 'HBM stacks integrated in CoWoS (TSMC)' },
 
-  // Foundry and package capacity to design houses
-  { from: 'tsmc-hsinchu', to: 'nvidia-santaclara', type: 'product', label: 'GPU foundry capacity' },
-  { from: 'tsmc-cowos', to: 'nvidia-santaclara', type: 'packaging', label: 'AI accelerator packaging' },
-  { from: 'tsmc-hsinchu', to: 'amd-santaclara', type: 'product', label: 'CPU/GPU foundry capacity' },
-  { from: 'tsmc-hsinchu', to: 'qualcomm-sandiego', type: 'product', label: 'Mobile SoC foundry capacity' },
-  { from: 'samsung-pyeongtaek', to: 'qualcomm-sandiego', type: 'product', label: 'Mobile SoC foundry capacity' },
-  { from: 'tsmc-hsinchu', to: 'broadcom-sanjose', type: 'product', label: 'Networking chip foundry capacity' },
+  // Substrates and packaging capacity, announced plans (NVIDIA, 21 October and 17 November 2026)
+  { from: 'ibiden', to: 'nvidia-santaclara', type: 'material', label: 'Substrate capacity agreement (announced 21 October 2026)' },
+  { from: 'other-nvidia-substrate-makers', to: 'nvidia-santaclara', type: 'material', label: 'Substrate capacity agreements (announced 21 October 2026)' },
+  { from: 'amkor-arizona', to: 'nvidia-santaclara', type: 'packaging', label: 'Packaging expansion backed by NVIDIA agreements (announced; NVIDIA, 17 November 2026)' },
 
-  // HBM supply chain
-  { from: 'sk-hynix-icheon', to: 'nvidia-santaclara', type: 'product', label: 'HBM memory' },
-  { from: 'sk-hynix-icheon', to: 'hbm-korea', type: 'product', label: 'HBM dies' },
-  { from: 'samsung-pyeongtaek', to: 'hbm-korea', type: 'product', label: 'HBM dies' },
-  { from: 'micron-hiroshima', to: 'hbm-korea', type: 'product', label: 'HBM dies' },
-  { from: 'hbm-korea', to: 'tsmc-cowos', type: 'packaging', label: 'HBM stacks' },
-  { from: 'tsmc-hsinchu', to: 'tsmc-cowos', type: 'product', label: 'Logic dies' },
-  { from: 'abf-substrates-japan', to: 'tsmc-cowos', type: 'material', label: 'Package substrates' },
-  { from: 'eda-us', to: 'nvidia-santaclara', type: 'ip', label: 'Design toolchain' },
-  { from: 'eda-us', to: 'amd-santaclara', type: 'ip', label: 'Design toolchain' },
-  { from: 'eda-us', to: 'qualcomm-sandiego', type: 'ip', label: 'Design toolchain' },
-  { from: 'eda-us', to: 'broadcom-sanjose', type: 'ip', label: 'Design toolchain' },
+  // Equipment
+  { from: 'zeiss-oberkochen', to: 'asml-veldhoven', type: 'equipment', label: 'Optics; Zeiss calls its EUV optics a crucial part of ASML’s EUV systems' },
+  { from: 'asml-veldhoven', to: 'sk-hynix-icheon', type: 'equipment', label: 'High NA EUV system assembled at M16, Icheon (SK hynix, September 2025)' },
 ]
 
 // --- Utility Functions ---
@@ -1129,7 +1408,7 @@ export const SUPPLY_CHAIN_SCENARIOS: SupplyChainScenario[] = [
       'samsung-pyeongtaek': 5,
       'sk-hynix-icheon': 5,
     },
-    responseMoves: ['Test 12-24 month node migration delays', 'Identify mature-node fallbacks', 'Track tool delivery exposure in supplier forecasts'],
+    responseMoves: ['Identify mature-node fallbacks', 'Track tool delivery exposure in supplier forecasts'],
   },
   {
     id: 'hbm-shortage',

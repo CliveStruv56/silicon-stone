@@ -20,6 +20,7 @@ import type {
 } from './supply-chain-data'
 import {
   EDITORIAL_SCORE_NOTE,
+  PANEL_SOURCE_FOOTER,
   formatReviewDate,
   formatScore,
   getProfileLabels,
@@ -276,7 +277,7 @@ function nodeMarkdown(node: SupplyChainNode, exposureScore?: number | null): str
   const signals = node.signalsToWatch?.length ? `\n**Signals to watch:**\n${bullets(node.signalsToWatch)}\n` : ''
   const claims = node.claimSources?.length
     ? `\n**Sources for specific claims:**\n${node.claimSources
-        .map((s) => `- ${s.claim}: [${s.title ?? s.publisher}](${s.url}), ${s.publisher}, ${s.date}`)
+        .map((s) => `- ${s.claim}: [${s.title ?? s.publisher}](${s.url}), ${s.title ? `${s.publisher}, ` : ''}${s.date}`)
         .join('\n')}\n`
     : ''
   const evidence = node.evidence?.length
@@ -289,8 +290,8 @@ function nodeMarkdown(node: SupplyChainNode, exposureScore?: number | null): str
 ${score}${market}${lead}${sub}
 ${node.details}
 
-**Failure impact:** ${node.impact}
-${mitigation}${questions}${signals}${claims}${evidence}
+${node.impact ? `**Failure impact:** ${node.impact}\n` : ''}${mitigation}${questions}${signals}${claims}${evidence}
+${node.claimSources?.length ? `\n_${PANEL_SOURCE_FOOTER}_\n` : ''}
 _Last reviewed: ${formatReviewDate(node.lastReviewed)}_
 `
 }
@@ -308,7 +309,7 @@ export function supplyChainMapperMarkdown(args: SupplyMapArgs): string {
   const attributed = (items: { text: string; nodeName: string }[]) => items.map((i) => `${i.text} (${i.nodeName})`)
 
   const topList = topNodes
-    .map((node) => `- **${node.name}** (${node.type}, ${node.country}) — exposure ${formatScore(node.exposureScore)}/10. ${node.impact}`)
+    .map((node) => `- **${node.name}** (${node.type}, ${node.country}) — exposure ${formatScore(node.exposureScore)}/10.${node.impact ? ` ${node.impact}` : ''}`)
     .join('\n')
 
   return `# Supply Chain Exposure Snapshot

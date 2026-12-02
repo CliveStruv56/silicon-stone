@@ -12,6 +12,8 @@ import {
   formatScore,
   NODE_COLORS,
   RISK_COLORS,
+  hasCoordinates,
+  type PlacedNode,
   type SupplyChainNode,
   type ScenarioId,
   type ExposureProfile,
@@ -47,8 +49,9 @@ const leaderLayerStyle: LayerProps = {
  * opening view always shows the whole chain, East Asia included.
  */
 const ALL_NODE_BOUNDS: [[number, number], [number, number]] = (() => {
-  const lngs = SUPPLY_CHAIN_NODES.map(n => n.coordinates[0])
-  const lats = SUPPLY_CHAIN_NODES.map(n => n.coordinates[1])
+  const placed = SUPPLY_CHAIN_NODES.filter(hasCoordinates)
+  const lngs = placed.map(n => n.coordinates[0])
+  const lats = placed.map(n => n.coordinates[1])
   return [[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]]
 })()
 
@@ -97,10 +100,14 @@ export function SupplyChainMap({
   const [display, setDisplay] = useState<Map<string, SpreadPoint & { lngLat: [number, number] }>>(new Map())
   const [labelSides, setLabelSides] = useState<Map<string, LabelPlacement>>(new Map())
 
+  // A non-geographic node has no marker: it is reached from the ranking and
+  // from the connected-node lists in the panel.
+  const placedNodes = useMemo(() => filteredNodes.filter(hasCoordinates), [filteredNodes])
+
   const recomputeDisplay = useCallback(() => {
     const map = mapRef.current
     if (!map) return
-    const points = filteredNodes.map(node => {
+    const points = placedNodes.map(node => {
       const p = map.project(node.coordinates)
       return { id: node.id, x: p.x, y: p.y }
     })
@@ -121,13 +128,13 @@ export function SupplyChainMap({
     // important first, each placed where it covers no marker or other label.
     const wanted = [...(selectedNodeId ? [selectedNodeId] : []), ...labelledNodeIds.filter(id => id !== selectedNodeId)]
     const labels = wanted
-      .map(id => filteredNodes.find(node => node.id === id))
-      .filter((node): node is SupplyChainNode => !!node)
+      .map(id => placedNodes.find(node => node.id === id))
+      .filter((node): node is PlacedNode => !!node)
       .map(node => ({ id: node.id, width: node.name.length * 6.8 + 14 }))
     setLabelSides(placeLabels(spread, labels, { width, height }))
     setDisplay(next)
     setMapWidth(width)
-  }, [filteredNodes, labelledNodeIds, selectedNodeId])
+  }, [placedNodes, labelledNodeIds, selectedNodeId])
 
   const fitAll = useCallback((animate: boolean) => {
     const map = mapRef.current
@@ -140,7 +147,7 @@ export function SupplyChainMap({
   }, [recomputeDisplay])
 
   const positionOf = useCallback(
-    (node: SupplyChainNode): [number, number] => display.get(node.id)?.lngLat ?? node.coordinates,
+    (node: PlacedNode): [number, number] => display.get(node.id)?.lngLat ?? node.coordinates,
     [display]
   )
 
@@ -158,7 +165,7 @@ export function SupplyChainMap({
 
   const leaders: FeatureCollection<LineString> = useMemo(() => {
     const features: Feature<LineString>[] = []
-    for (const node of filteredNodes) {
+    for (const node of placedNodes) {
       const shown = display.get(node.id)
       if (!shown?.moved) continue
       features.push({
@@ -168,7 +175,7 @@ export function SupplyChainMap({
       })
     }
     return { type: 'FeatureCollection', features }
-  }, [filteredNodes, display])
+  }, [placedNodes, display])
 
   const labelled = useMemo(() => new Set(labelledNodeIds), [labelledNodeIds])
   const showLabels = mapWidth >= 640
@@ -220,7 +227,7 @@ export function SupplyChainMap({
       </Source>
 
       {/* Node Markers */}
-      {filteredNodes.map((node) => {
+      {placedNodes.map((node) => {
         const isSelected = selectedNode?.id === node.id
         const isConnected = connectedNodeIds.has(node.id)
         const labelSide = labelSides.get(node.id)

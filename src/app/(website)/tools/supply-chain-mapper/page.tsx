@@ -37,6 +37,7 @@ import {
   SOURCING_OPTIONS,
   GEOGRAPHY_OPTIONS,
   EDITORIAL_SCORE_NOTE,
+  PANEL_SOURCE_FOOTER,
   NODE_COLORS,
   RISK_COLORS,
   CONNECTION_COLORS,
@@ -196,7 +197,7 @@ export default function SupplyChainMapperPage() {
     for (const conn of visibleConnections) {
       const fromNode = getNodeById(conn.from)
       const toNode = getNodeById(conn.to)
-      if (!fromNode || !toNode) continue
+      if (!fromNode?.coordinates || !toNode?.coordinates) continue // a non-geographic node has no line on the map
 
       const isHighlighted = highlightedConnections.has(`${conn.from}-${conn.to}`)
 
@@ -603,7 +604,7 @@ export default function SupplyChainMapperPage() {
                           <h4 className="text-sm font-semibold text-text-muted uppercase tracking-wider mb-2">
                             Analysis
                           </h4>
-                          <p className="text-text-primary">{selectedNode.details}</p>
+                          <p className="whitespace-pre-line text-text-primary">{selectedNode.details}</p>
                         </div>
 
                         {selectedNode.marketShare && (
@@ -661,13 +662,15 @@ export default function SupplyChainMapperPage() {
 
                       {/* Column 2: what happens if it fails and what to do */}
                       <div className="space-y-4">
-                        <div className="bg-alert-red/10 border border-alert-red/20 p-4 rounded-lg">
-                          <h4 className="text-sm font-semibold text-alert-red uppercase tracking-wider mb-2 flex items-center gap-2">
-                            <AlertTriangle className="w-4 h-4" />
-                            Failure Impact
-                          </h4>
-                          <p className="text-text-primary">{selectedNode.impact}</p>
-                        </div>
+                        {selectedNode.impact && (
+                          <div className="bg-alert-red/10 border border-alert-red/20 p-4 rounded-lg">
+                            <h4 className="text-sm font-semibold text-alert-red uppercase tracking-wider mb-2 flex items-center gap-2">
+                              <AlertTriangle className="w-4 h-4" />
+                              Failure Impact
+                            </h4>
+                            <p className="text-text-primary">{selectedNode.impact}</p>
+                          </div>
+                        )}
 
                         {(selectedNode.leadTime || selectedNode.substitutability) && (
                           <div className="grid gap-2">
@@ -729,7 +732,7 @@ export default function SupplyChainMapperPage() {
                             </h4>
                             <div className="flex flex-wrap gap-2">
                               {selectedNode.signalsToWatch.map(item => (
-                                <Badge key={item} variant="outline" className="border-border-subtle text-text-muted">
+                                <Badge key={item} variant="outline" className="h-auto max-w-full shrink overflow-visible whitespace-normal rounded-lg border-border-subtle py-1 text-left text-text-muted">
                                   {item}
                                 </Badge>
                               ))}
@@ -816,7 +819,7 @@ export default function SupplyChainMapperPage() {
                                     <ExternalLink className="w-3 h-3" />
                                     {source.title ?? source.publisher}
                                   </a>
-                                  {`, ${source.publisher}, ${source.date}`}
+                                  {source.title ? `, ${source.publisher}, ${source.date}` : `, ${source.date}`}
                                 </li>
                               ))}
                             </ul>
@@ -839,6 +842,9 @@ export default function SupplyChainMapperPage() {
                           ) : selectedNode.claimSources?.length ? null : (
                             <p className="text-xs text-text-muted">Curated Silicon & Stone assessment. Source references pending detailed review.</p>
                           )}
+                          {selectedNode.claimSources?.length ? (
+                            <p className="mt-3 text-xs leading-relaxed text-text-muted">{PANEL_SOURCE_FOOTER}</p>
+                          ) : null}
                         </div>
                       </div>
                     </CardContent>
@@ -854,7 +860,7 @@ export default function SupplyChainMapperPage() {
                 <div>
                   <CardTitle className="text-text-primary">Exposure Report Snapshot</CardTitle>
                   <CardDescription>
-                    A concise starting point for the supply-chain conversation. Scores are directional and designed to identify where to ask better questions.
+                    A concise starting point for the supply-chain conversation. Scores are editorial judgements by Silicon & Stone, not measurements. Facts on node panels come from the sources listed there.
                   </CardDescription>
                   <p className="mt-2 text-sm text-text-muted">
                     {EDITORIAL_SCORE_NOTE}{' '}
@@ -897,7 +903,7 @@ export default function SupplyChainMapperPage() {
                         <span className="text-sm font-medium text-text-primary">{node.name}</span>
                         <span className="font-mono text-sm text-silicon-amber-strong">{formatScore(node.exposureScore)}/10</span>
                       </div>
-                      <p className="mt-1 text-xs text-text-muted">{node.impact}</p>
+                      {node.impact && <p className="mt-1 text-xs text-text-muted">{node.impact}</p>}
                     </div>
                   ))}
                 </div>

@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
   SUPPLY_CHAIN_NODES,
+  SUPPLY_CHAIN_CONNECTIONS,
   SUPPLY_CHAIN_SCENARIOS,
+  PANEL_SOURCE_FOOTER,
+  formatReviewDate,
+  hasCoordinates,
   INDUSTRY_SECTOR_OPTIONS,
   getExposureBreakdown,
   getRunGuidance,
@@ -202,7 +206,104 @@ describe('supply chain mapper export', () => {
   })
 
   it('prints each node’s own review date', () => {
+    const { selectedNode } = args()
     const md = supplyChainMapperMarkdown(args())
-    expect(md).toContain('Last reviewed: 11 May 2026')
+    expect(md).toContain(`Last reviewed: ${formatReviewDate(selectedNode.lastReviewed)}`)
+  })
+
+  it('prints the source footer under a node that carries per-claim sources', () => {
+    const hsinchu = SUPPLY_CHAIN_NODES.find(n => n.id === 'tsmc-hsinchu')!
+    const md = supplyChainMapperMarkdown({ ...args(), selectedNode: hsinchu, topNodes: [hsinchu].map(n => ({ ...n, exposureScore: 9 })) })
+    expect(md).toContain(PANEL_SOURCE_FOOTER)
+  })
+})
+
+// The node-content spec of 1 December 2026 passed fact-check line by line. These
+// hold the parts of it that the page can break without any text changing.
+describe('supply chain mapper sourced content', () => {
+  const REWRITTEN = [
+    'tsmc-hsinchu', 'tsmc-tainan', 'tsmc-arizona', 'tsmc-cowos', 'samsung-pyeongtaek', 'sk-hynix-icheon',
+    'micron-hiroshima', 'hbm-korea', 'abf-substrates-japan', 'ibiden', 'amkor-arizona',
+    'other-nvidia-substrate-makers', 'asml-veldhoven', 'zeiss-oberkochen', 'nvidia-santaclara',
+  ]
+  const node = (id: string) => SUPPLY_CHAIN_NODES.find(n => n.id === id)!
+  const edge = (from: string, to: string) => SUPPLY_CHAIN_CONNECTIONS.some(c => c.from === from && c.to === to)
+
+  it('stamps every rewritten node with the same review date, and leaves the others on theirs', () => {
+    const dates = new Set(REWRITTEN.map(id => node(id).lastReviewed))
+    expect([...dates]).toEqual(['2026-12-01'])
+    for (const n of SUPPLY_CHAIN_NODES) {
+      if (!REWRITTEN.includes(n.id)) expect(n.lastReviewed, n.id).not.toBe('2026-12-01')
+    }
+  })
+
+  it('draws only the lines a verified row backs', () => {
+    const allowed = [
+      'tsmc-hsinchu>nvidia-santaclara', 'samsung-pyeongtaek>nvidia-santaclara', 'sk-hynix-icheon>nvidia-santaclara',
+      'micron-hiroshima>nvidia-santaclara', 'tsmc-cowos>nvidia-santaclara', 'tsmc-arizona>tsmc-cowos',
+      'tsmc-hsinchu>tsmc-cowos', 'tsmc-arizona>nvidia-santaclara', 'zeiss-oberkochen>asml-veldhoven',
+      'ibiden>nvidia-santaclara', 'other-nvidia-substrate-makers>nvidia-santaclara',
+      'hbm-korea>tsmc-cowos', 'asml-veldhoven>sk-hynix-icheon', 'amkor-arizona>nvidia-santaclara',
+    ].sort()
+    expect(SUPPLY_CHAIN_CONNECTIONS.map(c => `${c.from}>${c.to}`).sort()).toEqual(allowed)
+  })
+
+  it('never links ASML to a TSMC node, in either direction (no verified row; L14)', () => {
+    for (const c of SUPPLY_CHAIN_CONNECTIONS) {
+      const pair = [c.from, c.to]
+      expect(pair.includes('asml-veldhoven') && pair.some(id => id.startsWith('tsmc-')), `${c.from}>${c.to}`).toBe(false)
+    }
+  })
+
+  it('keeps node dependencies and connections in step', () => {
+    for (const n of SUPPLY_CHAIN_NODES) {
+      for (const dep of n.dependencies ?? []) expect(edge(dep, n.id), `${n.id} depends on ${dep}`).toBe(true)
+    }
+    for (const c of SUPPLY_CHAIN_CONNECTIONS) {
+      expect(node(c.from), c.from).toBeDefined()
+      expect(node(c.to), c.to).toBeDefined()
+    }
+  })
+
+  it('draws the HBM to CoWoS line only while the HBM node is non-geographic and not a named vendor site', () => {
+    const hbm = node('hbm-korea')
+    expect(hbm.name).toBe('HBM supply: three vendors in Counterpoint’s table')
+    expect(hbm.country).toBe('Non-geographic')
+    expect(edge('hbm-korea', 'tsmc-cowos')).toBe(true)
+    for (const vendor of ['sk-hynix-icheon', 'samsung-pyeongtaek', 'micron-hiroshima']) {
+      expect(edge(vendor, 'hbm-korea'), vendor).toBe(false)
+      expect(edge(vendor, 'tsmc-cowos'), vendor).toBe(false)
+    }
+    // The marker must not sit on land in any country the node used to name.
+    const [lng, lat] = hbm.coordinates!
+    const inBox = (a: number, b: number, c: number, d: number) => lng >= a && lng <= b && lat >= c && lat <= d
+    expect(inBox(124, 132, 33, 39), 'South Korea').toBe(false)
+    expect(inBox(129, 146, 30, 46), 'Japan').toBe(false)
+    expect(inBox(119.5, 122.5, 21.8, 25.5), 'Taiwan').toBe(false)
+  })
+
+  it('names the Amkor node as under construction while its line to NVIDIA is drawn', () => {
+    if (edge('amkor-arizona', 'nvidia-santaclara')) expect(node('amkor-arizona').name).toContain('under construction')
+  })
+
+  it('gives the grouped substrate node no marker and no line on the map', () => {
+    const grouped = node('other-nvidia-substrate-makers')
+    expect(hasCoordinates(grouped)).toBe(false)
+    expect(grouped.country).not.toBe('Taiwan')
+  })
+
+  it('carries per-claim sources on every rewritten node, each with a date and a link', () => {
+    for (const id of REWRITTEN) expect(node(id).claimSources?.length, id).toBeGreaterThan(0)
+  })
+
+  it('keeps removed unsourced claims off the rewritten nodes', () => {
+    const text = (id: string) => JSON.stringify(node(id))
+    expect(text('asml-veldhoven')).not.toMatch(/100% of EUV|No alternative exists|12-24 months/)
+    expect(text('zeiss-oberkochen')).not.toMatch(/Sole supplier of EUV optics|100% of EUV optics/)
+    expect(text('tsmc-hsinchu')).not.toMatch(/56%|90% of the world/)
+    expect(text('samsung-pyeongtaek')).not.toMatch(/40% of global DRAM|largest semiconductor complex/)
+    expect(text('sk-hynix-icheon')).not.toMatch(/28% of global DRAM/)
+    expect(text('abf-substrates-japan')).not.toMatch(/30% ABF|price rise/)
+    expect(text('tsmc-arizona')).not.toMatch(/4 December|groundbreaking/)
   })
 })

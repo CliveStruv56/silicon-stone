@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { spreadOverlapping, placeLabels, DEFAULT_SPREAD, type ScreenPoint } from './map-declutter'
-import { SUPPLY_CHAIN_NODES } from './supply-chain-data'
+import { SUPPLY_CHAIN_NODES, hasCoordinates } from './supply-chain-data'
+
+/** Non-geographic nodes have no marker, so only placed nodes are spread. */
+const PLACED_NODES = SUPPLY_CHAIN_NODES.filter(hasCoordinates)
 
 /** Web Mercator, as maplibre projects: world is 512 * 2^zoom px wide. */
 function project(lng: number, lat: number, zoom: number): { x: number; y: number } {
@@ -37,15 +40,15 @@ describe('spreadOverlapping', () => {
   // up to a 1,200 px desktop map (about 1.8), and some zooms in between.
   for (const zoom of [-0.5, -0.3, 0, 0.5, 1, 1.5, 1.8, 2.5, 4]) {
     it(`keeps every mapper node individually clickable at zoom ${zoom}`, () => {
-      const points = SUPPLY_CHAIN_NODES.map(node => ({ id: node.id, ...project(node.coordinates[0], node.coordinates[1], zoom) }))
+      const points = PLACED_NODES.map(node => ({ id: node.id, ...project(node.coordinates[0], node.coordinates[1], zoom) }))
       const out = spreadOverlapping(points)
-      expect(out.size).toBe(SUPPLY_CHAIN_NODES.length)
+      expect(out.size).toBe(PLACED_NODES.length)
       expect(minPairDistance(out)).toBeGreaterThanOrEqual(DEFAULT_SPREAD.minDistance - 1e-6)
     })
   }
 
   it('is deterministic', () => {
-    const points = SUPPLY_CHAIN_NODES.map(node => ({ id: node.id, ...project(node.coordinates[0], node.coordinates[1], 1.5) }))
+    const points = PLACED_NODES.map(node => ({ id: node.id, ...project(node.coordinates[0], node.coordinates[1], 1.5) }))
     const a = spreadOverlapping(points)
     const b = spreadOverlapping([...points].reverse())
     for (const [id, p] of a) {
@@ -61,7 +64,7 @@ describe('spreadOverlapping with bounds', () => {
       // world centred in a 342 px wide map
       const worldWidth = 512 * 2 ** zoom
       const offsetX = (342 - worldWidth) / 2
-      const points = SUPPLY_CHAIN_NODES.map(node => {
+      const points = PLACED_NODES.map(node => {
         const p = project(node.coordinates[0], node.coordinates[1], zoom)
         return { id: node.id, x: p.x + offsetX, y: p.y - worldWidth * 0.12 + 140 }
       })
