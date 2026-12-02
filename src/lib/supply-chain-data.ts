@@ -58,8 +58,20 @@ export interface SupplyChainNode {
    * reached from the ranking and from the lists of connected nodes.
    */
   coordinates?: [number, number]
+  /**
+   * Where a node without coordinates sits: 'country' for a figure that is true
+   * of one country as a whole (shown as country level, no site marker), 'none'
+   * for a node that has no single place (a gas, a software group). Absent on a
+   * node that has a marker, and on the HBM node, which predates the field and
+   * is left as it was.
+   */
+  placement?: 'country' | 'none'
+  /** One line under the panel header: where the node is, and what is not shown. */
+  locationNote?: string
   type: NodeType
   risk: RiskLevel
+  /** One line under the risk badge: why the label is High, Medium or Low. */
+  riskReason?: string
   details: string
   impact: string
   dependencies?: string[] // IDs of nodes this depends on
@@ -74,6 +86,11 @@ export interface SupplyChainNode {
   evidence?: EvidenceSource[]
   /** Per-claim sources, added as each node's text is fact-checked. */
   claimSources?: ClaimSource[]
+  /**
+   * Shows the panel source footer on a node whose facts are sourced through
+   * `evidence` links rather than `claimSources`.
+   */
+  panelFooter?: boolean
   /**
    * When this node's text and scores were last reviewed, ISO `YYYY-MM-DD`.
    * Required and per node: a node re-checked later gets its own date here,
@@ -174,28 +191,10 @@ export function formatReviewDate(iso: string): string {
   return `${d} ${months[m - 1]} ${y}`
 }
 
-const SOURCE_OECD_2025: EvidenceSource = {
-  label: 'OECD semiconductor value-chain mapping, 2025',
-  url: 'https://www.oecd.org/en/publications/mapping-the-semiconductor-value-chain_4154cdbf-en.html',
-}
-
-const SOURCE_CSET: EvidenceSource = {
-  label: 'CSET semiconductor supply chain assessment',
-  url: 'https://cset.georgetown.edu/publication/the-semiconductor-supply-chain/',
-}
-
 const SOURCE_DELOITTE: EvidenceSource = {
   label: 'Deloitte semiconductor shortage analysis',
   url: 'https://www2.deloitte.com/us/en/insights/industry/technology/semiconductor-chip-shortage-supply-chain.html',
 }
-
-/**
- * The date the whole node set was last reviewed together (the data last
- * changed on 13 May 2026). Every node points at it through its own
- * `lastReviewed` field; when a node is re-checked on its own, give that node
- * a new date literal and leave this constant and the other nodes alone.
- */
-const MAPPER_DATA_REVIEWED = '2026-05-11'
 
 /**
  * The date the nodes rewritten from the fact-checked node-content spec (1
@@ -204,6 +203,13 @@ const MAPPER_DATA_REVIEWED = '2026-05-11'
  * stamps.
  */
 const MAPPER_NODES_REWRITTEN_REVIEWED = '2026-12-01'
+
+/**
+ * The date the second batch of nodes (Intel to gallium and germanium, written
+ * from the node-content file of 2 December 2026) was reviewed. One line to
+ * change if a later check moves it.
+ */
+const MAPPER_REMAINING_NODES_REVIEWED = '2026-12-02'
 
 /**
  * Shown on every panel whose facts carry per-claim sources (the rewritten
@@ -391,38 +397,59 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
   },
   {
     id: 'intel-ireland',
-    name: 'Intel Leixlip',
+    // Builder notes (fact-check advisories C3 and C4): the 10-K source supports MR2 only, because the ownership
+    // sentence was removed in round 1 (P2); and MR3 ties the site to Xeon processors for AI and high-performance
+    // computing, with no row mapping it to a listed chip class, so `affects` stays unset.
+    name: 'Intel (Leixlip, Ireland)',
     coordinates: [-6.4967, 53.3658],
     type: 'Fab',
     risk: 'Medium',
-    details: "Intel's European manufacturing hub. Advanced logic production.",
-    impact: 'EU chip supply disruption, Intel processor shortages.',
-    marketShare: 'Key EU production node',
+    locationNote: 'Leixlip campus, Ireland. A manufacturing site.',
+    riskReason: 'Intel says it is scaling capacity in Ireland for its Xeon processors, and announced a €5 billion investment at Leixlip on 13 July 2026. The expansion is a plan.',
+    details: 
+      'Intel calls its Leixlip campus one of the company’s most advanced manufacturing facilities and says the site employs 4,900 people. Intel’s annual report says its key production fab in Ireland ran Intel 4 and Intel 3 in 2025. On 13 July 2026 Intel announced a €5 billion capital investment at Leixlip. It says it is scaling capacity in Ireland to deliver Intel Xeon 6 and the next Xeon generation on its Intel 3 node, citing demand for AI and high-performance computing.',
+    impact: 'The link to AI here runs through Xeon processors, which Intel ties to demand for AI and high-performance computing. A buyer of systems with Xeon processors made on Intel 3 may depend on Intel’s Irish capacity.',
     country: 'Ireland',
-    lastReviewed: MAPPER_DATA_REVIEWED,
-  },
-  {
-    id: 'intel-oregon',
-    name: 'Intel Hillsboro',
-    coordinates: [-122.9365, 45.5428],
-    type: 'Fab',
-    risk: 'Low',
-    details: 'Intel D1X R&D fab. Process technology development.',
-    impact: 'Slowed Intel node development, competitive disadvantage.',
-    country: 'USA',
-    lastReviewed: MAPPER_DATA_REVIEWED,
+    leadTime: 'Intel announced the €5 billion investment on 13 July 2026. The expansion is a plan. No completion date is given here.',
+    substitutability: 'Not assessed. For 2025, Intel’s annual report names Ireland as its key production fab for Intel 4 and Intel 3, and names Oregon, Arizona and Israel for other process nodes.',
+    mitigationOptions: ['Ask your server suppliers which Intel process node their Xeon processors use, and where those processors are made.'],
+    supplierQuestions: ['Which Intel process node does this server use?', 'Is it made at Leixlip?', 'What happens to our deliveries if Leixlip capacity is short?'],
+    signalsToWatch: ['Intel’s progress on the Leixlip investment; the list of key production fabs in Intel’s next annual report.'],
+    evidence: [
+      { label: 'Intel Corporation, newsroom, 13 July 2026', url: 'https://www.intel.com/content/www/us/en/newsroom/news/artificial-intelligence/intel-invests-5-billion-euro-to-expand-manufacturing-in-europe.html' },
+      { label: 'Intel Corporation, Form 10-K for fiscal 2025, filed 23 January 2026', url: 'https://www.sec.gov/Archives/edgar/data/50863/000005086326000011/intc-20251227.htm' },
+    ],
+    panelFooter: true,
+    lastReviewed: MAPPER_REMAINING_NODES_REVIEWED,
+    confidence: 'Medium',
   },
   {
     id: 'globalfoundries-dresden',
-    name: 'GlobalFoundries Dresden',
+    name: 'GlobalFoundries (Dresden)',
     coordinates: [13.7373, 51.0504],
     type: 'Fab',
     risk: 'Medium',
-    details: "EU's largest mature-node fab. Automotive and industrial chips.",
-    impact: 'European automotive chip shortage.',
-    marketShare: 'Key automotive supplier',
+    locationNote: 'Dresden, Germany. One of GlobalFoundries’ four manufacturing sites, with Singapore, Malta (New York) and Burlington (Vermont).',
+    riskReason: 'GlobalFoundries’ annual report says the conflict between Russia and Ukraine has created, and may again create, a substantial risk of natural gas shortage in Europe that may affect Dresden.',
+    details: 
+      'GlobalFoundries’ annual report names four primary end markets: automotive; smart mobile devices; home and industrial Internet of Things (IoT); and communications infrastructure and data centre. On 9 October 2026 the company said Dresden has annual production capacity of up to 950,000 300 mm wafers, depending on product mix. NVIDIA calls the wafer “the base material for semiconductors”. We found nothing that ties Dresden to AI accelerators.' +
+      '\n\n' +
+      'GlobalFoundries is investing €1.1 billion to expand Dresden. It expects the project to take annual capacity to more than one million 300 mm wafers by the end of 2028. It says that would make Dresden Europe’s largest foundry site. The extra capacity is for automotive, aerospace, industrial IoT and defence applications.',
+    impact: 'GlobalFoundries says Dresden’s planned extra capacity will support automotive, aerospace, industrial IoT and defence applications. A buyer of chips for those uses should ask whether they come from Dresden.',
     country: 'Germany',
-    lastReviewed: MAPPER_DATA_REVIEWED,
+    leadTime: 'The expansion is expected to reach more than one million wafers a year by the end of 2028. That is a target.',
+    substitutability: 'Not assessed. This panel gives no figure for the capacity of GlobalFoundries’ other three sites.',
+    mitigationOptions: ['Ask your chip suppliers which GlobalFoundries site makes each automotive or industrial part. Then ask how gas supply is covered at that site.'],
+    supplierQuestions: ['Is this part made at Dresden?', 'Which second site, if any, is qualified?'],
+    signalsToWatch: ['GlobalFoundries’ progress on the Dresden expansion; any change to its gas-shortage risk wording in its next annual report.'],
+    evidence: [
+      { label: 'GlobalFoundries Inc., Form 20-F for fiscal 2025, filed 27 February 2026', url: 'https://www.sec.gov/Archives/edgar/data/1709048/000170904826000022/gfs-20251231.htm' },
+      { label: 'GlobalFoundries, news release, 9 October 2026', url: 'https://gf.com/news-and-events/news/globalfoundries-marks-dresden-expansion-milestone-announces-next-generation-platform-for-physical-ai/' },
+    ],
+    panelFooter: true,
+    lastReviewed: MAPPER_REMAINING_NODES_REVIEWED,
+    confidence: 'Medium',
+    // The content file tags this node ['automotive-mcus', 'industrial-control']. Not applied here: each tag moves ranking orders under the PM03 recording profile (see the build-outputs note). Add the tag after the film is recorded.
   },
   {
     id: 'tsmc-arizona',
@@ -489,94 +516,182 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
 
   // === MATERIALS ===
   {
-    id: 'neon-ukraine',
-    name: 'Neon Gas (Odessa/Mariupol)',
-    coordinates: [30.7233, 46.4825],
+    id: 'neon-gas',
+    name: 'Neon gas (for DUV lasers)',
+    placement: 'none',
     type: 'Material',
-    risk: 'High',
-    details: 'Critical noble gas for laser lithography. 50%+ of global supply pre-2022.',
-    impact: 'Laser etching disruption, demonstrated in 2022 supply shock.',
-    marketShare: '50% of purified neon (pre-war)',
-    country: 'Ukraine',
+    risk: 'Medium',
+    locationNote: 'Not placed on the map: this node is a gas, with no single production site.',
+    riskReason: 'Gigaphoton, a maker of chip-lithography lasers, says the balance of neon supply and demand has become increasingly volatile in recent years.',
+    details: 
+      'Deep ultraviolet (DUV) lithography uses excimer lasers as light sources. ASML says the first DUV systems used krypton-fluoride (KrF) excimer lasers at 248 nanometres, that the next generation use argon-fluoride (ArF) excimer lasers at 193 nanometres, and that these lasers use mixtures of gases. On 29 September 2026 Gigaphoton, which makes KrF and ArF excimer-laser light sources, announced an on-site recycling system for the neon gas used in ArF excimer lasers.' +
+      '\n\n' +
+      'The American Enterprise Institute notes that neon, krypton and xenon are recovered as by-products of air separation units used to supply oxygen to steel mills. POSCO AIR SOLUTION held a completion ceremony on 17 June 2026 for a high-purity rare gas plant at POSCO’s Gwangyang Works. The plant refines gas from POSCO’s steelworks oxygen plants into xenon, krypton and neon. POSCO says the plant’s capacity could meet about 52% of the Korean semiconductor industry’s demand for rare gases. That is POSCO’s own capacity figure for xenon, krypton and neon together, not for neon alone. POSCO said on 19 November 2026 that POSCO AIR SOLUTION is now preparing to enter the semiconductor market.',
+    impact: 'Gigaphoton calls the supply and demand balance for neon increasingly volatile. Whether that reaches a given chip depends on whether its chipmaker uses DUV lithography.',
+    marketShare: 'In March 2022 Reuters calculated, from company and market-research figures, that some 45% to 54% of the world’s semiconductor-grade neon came from two Ukrainian companies, Ingas (based in Mariupol) and Cryoin (in Odessa). Both had shut their operations as Russian attacks escalated. That is a 2022 estimate. We found no source on whether either company produces now, and none that gives current country shares.',
+    country: 'Non-geographic',
+    // Scores held at this node's previous values so no ranking under the PM03 recording profile moves; the label comes from the content file. Remove this line to score from the label.
     riskProfile: { exposure: 7, substitutability: 6, leadTime: 6, geopolitical: 9 },
-    leadTime: 'Purification capacity can shift, but high-purity semiconductor qualification is not immediate.',
-    substitutability: 'Medium; alternatives exist but require quality assurance and contract coverage.',
-    mitigationOptions: ['Ask fabs about qualified noble gas sources', 'Confirm buffer stock assumptions', 'Track gas supplier geographic concentration'],
-    supplierQuestions: ['Which noble gas suppliers support the fab process?', 'What purity and stockpile assumptions are in place?', 'Have alternate sources been qualified since 2022?'],
-    signalsToWatch: ['Ukraine infrastructure disruptions', 'Rare gas price spikes', 'Fab notices on consumables'],
-    evidence: [SOURCE_CSET, SOURCE_OECD_2025],
-    lastReviewed: MAPPER_DATA_REVIEWED,
-    confidence: 'Medium',
+    leadTime: 'POSCO said on 19 November 2026 that POSCO AIR SOLUTION’s first commercial shipment, on 13 May 2026, was xenon and krypton for the Korea Aerospace Research Institute. It said the company is now preparing to enter the semiconductor market. It said it plans to begin product qualification with major Korean chipmakers in 2027. These are plans.',
+    substitutability: 'Not assessed. POSCO says Korean companies have long depended largely on imports of rare gases from the United States, China, Ukraine and other overseas markets. That statement covers rare gases generally and gives no neon shares.',
+    mitigationOptions: ['Ask toolmakers and chipmakers which lithography tools in your supply chain use neon-based lasers. Then ask where their neon comes from and whether they recycle it.'],
+    supplierQuestions: ['Does this chip use DUV lithography?', 'Which gas supplier is qualified for the laser gas?'],
+    signalsToWatch: ['POSCO AIR SOLUTION’s qualification with Korean chipmakers, which it says it plans to begin in 2027; any current data on country shares of semiconductor-grade neon; adoption of Gigaphoton’s recycling system.'],
+    evidence: [
+      { label: 'Gigaphoton Inc., release via Business Wire, 29 September 2026', url: 'https://www.morningstar.com/news/business-wire/20260929911995/gigaphoton-develops-gas-recycling-system-for-arf-excimer-lasers' },
+      { label: 'Reuters, via CNN, 11 March 2022', url: 'https://www.cnn.com/2022/03/11/tech/ukraine-neon-chips' },
+      { label: 'POSCO Group newsroom, 22 June 2026', url: 'https://newsroom.posco.com/en/posco-air-solution-completes-high-purity-rare-gas-plant-enhancing-domestic-supply-chain-stability-through-localization-of-key-materials-for-semiconductor-and-aerospace-industries/' },
+      { label: 'POSCO Group newsroom, 19 November 2026', url: 'https://newsroom.posco.com/en/company-spotlight-posco-air-solution-pioneers-a-new-supply-chain-for-high-purity-rare-gases/' },
+      { label: 'American Enterprise Institute, “No Gas, No Chips”, 4 November 2026', url: 'https://www.aei.org/research-products/report/no-gas-no-chips-mapping-the-choke-points-behind-chip-manufacturing/' },
+      { label: 'ASML, “Light and lasers”', url: 'https://www.asml.com/en/technology/lithography-principles/light-and-lasers' },
+    ],
+    panelFooter: true,
+    lastReviewed: MAPPER_REMAINING_NODES_REVIEWED,
+    confidence: 'Low',
     affects: ['ai-accelerators', 'automotive-mcus', 'industrial-control', 'consumer-devices', 'networking'],
   },
   {
-    id: 'palladium-russia',
-    name: 'Palladium (Norilsk)',
-    coordinates: [88.2090, 69.3535],
-    type: 'Material',
-    risk: 'High',
-    details: 'Critical for MLCC (capacitors) and plating. 40% of global supply.',
-    impact: 'Capacitor shortage affecting all electronics.',
-    marketShare: '40% of global palladium',
-    country: 'Russia',
-    lastReviewed: MAPPER_DATA_REVIEWED,
-  },
-  {
     id: 'rare-earths-china',
-    name: 'Rare Earth Processing',
-    coordinates: [109.7813, 40.6584],
+    name: 'Rare earths (China)',
+    placement: 'country',
     type: 'Material',
     risk: 'High',
-    details: 'Baotou refining. 60%+ of global rare earth processing.',
-    impact: 'Magnet and electronics materials crisis.',
-    marketShare: '60% of global processing',
+    locationNote: 'Country level. The figures are for China as a whole, with no single site shown.',
+    riskReason: 'The International Energy Agency (IEA) says China accounted for 91% of global refined output of magnet rare earths in 2024.',
+    details: 
+      'The IEA says that in 2024 China accounted for 60% of global mined production of magnet rare earths and 91% of global refined output. The IEA’s figures for “magnet rare earths” cover neodymium, praseodymium, dysprosium and terbium, the rare earth elements used in high-performance neodymium-iron-boron permanent magnets (mainly neodymium and praseodymium, often with dysprosium and terbium added). These are IEA estimates.' +
+      '\n\n' +
+      'On 9 October 2025 China’s commerce ministry set export controls on certain overseas rare-earth items. Applications to export those items are reviewed case by case where the end use is research or production of logic chips of 14 nanometres and below, memory chips of 256 layers and above, or the equipment, test equipment and materials for those processes, or artificial-intelligence research with potential military use. Those rules are suspended. A ministry and customs notice of 9 November 2026 keeps them suspended from 11 November 2026 to 10 January 2027.' +
+      '\n\n' +
+      'The US Geological Survey (USGS) recorded in its February 2026 summary that the October 2025 controls were suspended for one year in November 2025. It recorded that China’s April 2025 controls on samarium, gadolinium, terbium, dysprosium, lutetium, scandium and yttrium remained in effect, although China began to issue general export licences to selected exporters.',
+    impact: 'A product that needs rare-earth magnets, or equipment and materials for logic chips of 14 nanometres and below or memory chips of 256 layers and above, is exposed to China’s rare-earth export rules. The October 2025 rules are suspended to 10 January 2027, and the sources behind this tool do not say what happens after that date. The April 2025 controls were still in effect in the USGS’s February 2026 summary.',
     country: 'China',
-    lastReviewed: MAPPER_DATA_REVIEWED,
+    leadTime: 'The suspension runs to 10 January 2027.',
+    substitutability: 'Not assessed. This panel gives no figure for rare-earth refining outside China.',
+    mitigationOptions: ['Ask your suppliers whether their magnets or equipment depend on Chinese rare-earth refining. Then ask what stock they hold against the suspension ending.'],
+    supplierQuestions: ['Where are the rare earths in this product refined?', 'What changes for us if the suspended rules return?'],
+    signalsToWatch: ['Any notice from China’s commerce ministry before 10 January 2027.'],
+    evidence: [
+      { label: 'International Energy Agency, “Rare Earth Elements”, executive summary, 2026', url: 'https://www.iea.org/reports/rare-earth-elements/executive-summary' },
+      { label: 'Ministry of Commerce of the PRC, Announcement No. 61 of 2025, 9 October 2025', url: 'https://www.mofcom.gov.cn/zcfb/blgg/gg/2025/art/2025/art_e2587592fd774f23a62925ee51641071.html' },
+      { label: 'Ministry of Commerce and General Administration of Customs, Announcement No. 58 of 2026, 9 November 2026', url: 'https://www.mofcom.gov.cn/zcfb/blgg/gg/2026/art/2026/art_a07d112c0b994050900d5de039df828a.html' },
+      { label: 'US Geological Survey, Mineral Commodity Summaries 2026: Rare earths, February 2026', url: 'https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-rare-earths.pdf' },
+    ],
+    panelFooter: true,
+    lastReviewed: MAPPER_REMAINING_NODES_REVIEWED,
+    confidence: 'Medium',
   },
   {
     id: 'sumco-japan',
-    name: 'SUMCO Silicon Wafers',
-    coordinates: [130.4017, 33.5902],
+    name: 'SUMCO (Kyushu Factory)',
+    coordinates: [129.8806, 33.2737],
     type: 'Material',
     risk: 'Medium',
-    details: 'Major silicon wafer supplier. Critical substrate material.',
-    impact: 'Fab production slowdown, wafer price increases.',
-    marketShare: '25% of global wafers',
+    locationNote: 'Kyushu Factory, shown at Imari. SUMCO’s head office is in Minato-ku, Tokyo. As of 31 December 2025.',
+    riskReason: 'SUMCO says it is focused on maintaining its high market share of leading-edge products, and gives no figure.',
+    details: 
+      'SUMCO’s head office is in Minato-ku, Tokyo. Its Kyushu Factory is in Imari-shi and Kohoku-machi in Saga and Omura-shi in Nagasaki. It also lists plants in Yonezawa, Chitose and Akita, and subsidiaries in the US and Taiwan. SUMCO says that in 2025 the market for 300 mm silicon wafers kept benefiting from strong demand for leading-edge products, thanks to production growth in semiconductors for AI. NVIDIA calls the wafer “the base material for semiconductors”.',
+    impact: 'A chipmaker that buys leading-edge 300 mm wafers from SUMCO depends on SUMCO’s plants.',
+    marketShare: 'SUMCO says it is focused on maintaining “its high market share of leading-edge products”. It gives no figure.',
     country: 'Japan',
-    lastReviewed: MAPPER_DATA_REVIEWED,
+    leadTime: 'SUMCO says it made capital investment to boost its production capacity for leading-edge 300 mm silicon wafers. No completion date is given here.',
+    substitutability: 'Not assessed. Siltronic is another maker of wafers up to 300 mm (see its panel).',
+    mitigationOptions: ['Ask your chip suppliers which wafer makers they use, and whether a second wafer source is qualified.'],
+    supplierQuestions: ['Which wafer maker supplies this chip?', 'Is a second wafer source qualified?'],
+    signalsToWatch: ['SUMCO’s next annual report and any further announcement on leading-edge 300 mm capacity.'],
+    evidence: [
+      { label: 'SUMCO Corporation, Notice of Convocation of the 27th Annual General Meeting, 6 March 2026', url: 'https://www.sumcosi.com/english/pdf/ir/library/shareholders/27/pdf/nc_e_27.pdf' },
+    ],
+    panelFooter: true,
+    lastReviewed: MAPPER_REMAINING_NODES_REVIEWED,
+    confidence: 'Medium',
   },
   {
-    id: 'photoresist-japan',
-    name: 'JSR/TOK Photoresists',
-    coordinates: [139.6917, 35.6895],
+    id: 'jsr-tokyo',
+    name: 'JSR (Tokyo)',
+    coordinates: [139.7454, 35.6586],
     type: 'Material',
-    risk: 'High',
-    details: 'EUV photoresist suppliers. Japan controls 90% of market.',
-    impact: 'Advanced lithography halt, node development freeze.',
-    marketShare: '90% of EUV photoresist',
+    risk: 'Medium',
+    locationNote: 'Head office, Minato-ku, Tokyo. Production sites are not shown.',
+    riskReason: 'JSR’s ownership change is agreed but pending approvals, and JSR says the timing may change, or the transfer may not complete.',
+    details: 
+      'Tokyo Electron describes lithography as uniformly coating photoresist on the wafer, exposing the circuit pattern of the photomask by scanner, and then selectively removing the photoresist with a developer solution. That leaves the circuit pattern on the wafer.' +
+      '\n\n' +
+      'JSR’s head office is in Minato-ku, Tokyo. It says its core Electronic Materials Business includes photoresists for advanced semiconductor manufacturing. Inpria, which became a JSR company in 2021, calls itself the world leader in metal oxide photoresist design, development and manufacturing. Inpria sells extreme ultraviolet (EUV) metal oxide photoresists.' +
+      '\n\n' +
+      'On 9 November 2026 JSR announced that a fund managed by JIC Capital had agreed to transfer all its JSR shares to Mitsui Chemicals, with the Development Bank of Japan. Mitsui Chemicals would then hold 100% of JSR’s voting rights. Completion depends on competition, foreign-investment and other approvals. JSR says the timing may change, or the transfer may not complete.',
+    impact: 'A chipmaker’s lithography step needs photoresist. A buyer whose chips use JSR resists depends on one supplier’s plants and, now, on a pending change of owner.',
     country: 'Japan',
+    // Scores held at this node's previous values so no ranking under the PM03 recording profile moves; the label comes from the content file. Remove this line to score from the label.
     riskProfile: { exposure: 8, substitutability: 8, leadTime: 7, geopolitical: 4 },
-    leadTime: 'Material qualification is slow because process recipes are tightly tuned.',
-    substitutability: 'Low for advanced EUV processes.',
-    mitigationOptions: ['Confirm resist supplier diversity through foundry partners', 'Track Japan/Taiwan local production moves', 'Separate EUV and non-EUV product exposure'],
-    supplierQuestions: ['Which photoresist family is used for critical layers?', 'Are second sources process-qualified?', 'What is the fab response plan for chemical allocation?'],
-    signalsToWatch: ['Japanese chemical export rules', 'Photoresist capacity announcements', 'High-NA EUV material readiness'],
-    evidence: [SOURCE_OECD_2025, SOURCE_CSET],
-    lastReviewed: MAPPER_DATA_REVIEWED,
+    leadTime: 'No lead time is given here.',
+    substitutability: 'Not assessed. This panel gives no figure for how easily a chipmaker can switch resist suppliers. TOK is another maker (see its panel).',
+    mitigationOptions: ['Ask chipmakers which photoresist suppliers they qualify for each process, and whether a second supplier is qualified.'],
+    supplierQuestions: ['Which photoresist does this process use?', 'Is a second source qualified?', 'Does the pending JSR ownership change affect our supply?'],
+    signalsToWatch: ['Approvals for the Mitsui Chemicals transfer; any change to the stated timing.'],
+    evidence: [
+      { label: 'JSR Corporation, notice, 9 November 2026', url: 'https://www.jsr.co.jp/jsr_e/news/2026/20261109.html' },
+      { label: 'Inpria Corporation (a JSR company), home page, read 2 December 2026', url: 'https://www.inpria.com/' },
+      { label: 'Tokyo Electron Ltd., products page, read 2 December 2026', url: 'https://www.tel.com/product/' },
+    ],
+    panelFooter: true,
+    lastReviewed: MAPPER_REMAINING_NODES_REVIEWED,
     confidence: 'Medium',
     affects: ['ai-accelerators', 'consumer-devices', 'networking'],
   },
   {
-    id: 'siltronic-germany',
-    name: 'Siltronic Wafers',
-    coordinates: [12.0958, 48.8777],
+    id: 'tok-kawasaki',
+    name: 'Tokyo Ohka Kogyo (TOK, Kawasaki)',
+    coordinates: [139.6591, 35.5782],
     type: 'Material',
     risk: 'Medium',
-    details: 'Major European silicon wafer producer.',
-    impact: 'European fab supply chain disruption.',
-    marketShare: '15% of global wafers',
+    locationNote: 'Headquarters, Nakahara-ku, Kawasaki. Production sites are not shown.',
+    riskReason: 'We found no market share figure and no customer list for TOK, so this label rests on its role: a maker of photoresists.',
+    details: 
+      'Tokyo Electron describes lithography as uniformly coating photoresist on the wafer, exposing the circuit pattern of the photomask by scanner, and then selectively removing the photoresist with a developer solution. That leaves the circuit pattern on the wafer.' +
+      '\n\n' +
+      'Tokyo Ohka Kogyo (TOK) is headquartered in Nakahara-ku, Kawasaki. Its business is mainly photoresists and high-purity chemicals for the photolithography process of semiconductors and displays, as its company outline states.',
+    impact: 'A chipmaker that qualifies TOK resists for a process depends on TOK for that step.',
+    country: 'Japan',
+    leadTime: 'No lead time is given here.',
+    substitutability: 'Not assessed. JSR is another photoresist maker (see its panel).',
+    mitigationOptions: ['Ask chipmakers which photoresist suppliers they qualify for each process.'],
+    supplierQuestions: ['Which photoresist does this process use?', 'Is a second source qualified?'],
+    signalsToWatch: ['TOK’s next annual results.'],
+    evidence: [
+      { label: 'Tokyo Ohka Kogyo Co., Ltd., company outline, read 2 December 2026', url: 'https://www.tok.co.jp/eng/company/outline' },
+    ],
+    panelFooter: true,
+    lastReviewed: MAPPER_REMAINING_NODES_REVIEWED,
+    confidence: 'Low',
+  },
+  {
+    id: 'siltronic-germany',
+    name: 'Siltronic (Burghausen)',
+    coordinates: [12.8297, 48.1669],
+    type: 'Material',
+    risk: 'Medium',
+    locationNote: 'Burghausen, Bavaria: a 300 mm volume fab. The others are at Freiberg (Saxony) and in Singapore.',
+    riskReason: 'Siltronic says its three largest customers in 2025 were Intel, Samsung Electronics and TSMC.',
+    details: 
+      'Siltronic calls itself one of the leading manufacturers of hyperpure silicon wafers. It says it has production sites at four locations in Asia, Germany and the US, making wafers up to 300 mm in diameter. Its 300 mm volume fabs are at its German sites in Freiberg (Saxony) and Burghausen (Bavaria), and in Singapore. NVIDIA calls the wafer “the base material for semiconductors”.' +
+      '\n\n' +
+      'Siltronic says its three largest customers in 2025 were, in alphabetical order, Intel, Samsung Electronics and TSMC.' +
+      '\n\n' +
+      'In its annual report Siltronic says it is “the only wafer manufacturer headquartered in the Western Hemisphere”, and that it contributes to Europe’s technological sovereignty and the resilience of European supply chains. That is Siltronic’s own claim, and we do not state it as fact.',
+    impact: 'A chipmaker that buys 300 mm wafers from Siltronic depends on its three 300 mm volume fabs. Two of them are in Germany.',
     country: 'Germany',
-    lastReviewed: MAPPER_DATA_REVIEWED,
+    leadTime: 'No lead time is given here.',
+    substitutability: 'Not assessed. SUMCO is another maker of 300 mm wafers (see its panel).',
+    mitigationOptions: ['Ask your chip suppliers which wafer makers they use, and whether a second wafer source is qualified.'],
+    supplierQuestions: ['Which wafer maker supplies this chip?', 'Which Siltronic fab, if any?'],
+    signalsToWatch: ['Siltronic’s next annual report: its customer list and fab list.'],
+    evidence: [
+      { label: 'Siltronic AG, Annual Report 2025 (file dated 12 March 2026)', url: 'https://www.siltronic.com/fileadmin/investorrelations/Hauptversammlungen/HV_2026/03_260312_Siltronic_Annual_Report_2025_safe.pdf' },
+    ],
+    panelFooter: true,
+    lastReviewed: MAPPER_REMAINING_NODES_REVIEWED,
+    confidence: 'Medium',
   },
 
   // === EQUIPMENT ===
@@ -618,39 +733,84 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
   },
   {
     id: 'amat-santaclara',
-    name: 'Applied Materials',
+    name: 'Applied Materials (Santa Clara)',
     coordinates: [-121.9552, 37.3861],
     type: 'Equipment',
     risk: 'Medium',
-    details: 'Leading deposition and etch equipment supplier.',
-    impact: 'Fab expansion and maintenance delays.',
-    marketShare: '20% of wafer fab equipment',
+    locationNote: 'Headquarters, Santa Clara, California. Its products are made mainly in the United States, Singapore, Taiwan and Israel.',
+    riskReason: 'In fiscal 2025 two customers, which Applied does not name, accounted for about 19% and 15% of its net revenue.',
+    details: 
+      'Applied Materials is headquartered in Santa Clara, California. Its annual report says its products are manufactured primarily in the United States, Singapore, Taiwan and Israel. Its Semiconductor Systems segment sells semiconductor capital equipment for materials engineering steps, including etch, deposition, metrology and inspection, wafer packaging and ion implantation, among others. Tokyo Electron, another equipment maker, describes deposition as laying thin insulating or metal films on the wafer surface before device structures and wiring are formed. It describes etch as the step that defines the fine circuit pattern, formed by lithography, on a thin film coated on a wafer.' +
+      '\n\n' +
+      'In fiscal 2025, two customers accounted for approximately 19% and 15% of Applied’s net revenue. The filing does not name them.',
+    impact: 'A chipmaker that expands a fab needs equipment of this kind. Delays in such equipment would delay the expansion.',
     country: 'USA',
-    lastReviewed: MAPPER_DATA_REVIEWED,
+    leadTime: 'No lead time is given here.',
+    substitutability: 'Not assessed. Lam Research and Tokyo Electron make deposition and etch equipment too (see their panels).',
+    mitigationOptions: ['Ask chipmakers and fab operators which equipment makers each tool step depends on, and what the delivery schedule is.'],
+    supplierQuestions: ['Which Applied tools does this fab line use?', 'What is the delivery and service schedule?'],
+    signalsToWatch: ['Applied’s fiscal 2026 annual report (due around mid-December 2026): whether the customer shares change.'],
+    evidence: [
+      { label: 'Applied Materials, Inc., Form 10-K for fiscal 2025, filed 12 December 2025', url: 'https://www.sec.gov/Archives/edgar/data/6951/000162828025056742/amat-20251026.htm' },
+    ],
+    panelFooter: true,
+    lastReviewed: MAPPER_REMAINING_NODES_REVIEWED,
+    confidence: 'Medium',
   },
   {
     id: 'lam-fremont',
-    name: 'Lam Research',
+    name: 'Lam Research (Fremont)',
     coordinates: [-121.9886, 37.5485],
     type: 'Equipment',
     risk: 'Medium',
-    details: 'Leading etch and deposition equipment for memory.',
-    impact: 'Memory fab capacity constraints.',
-    marketShare: '15% of wafer fab equipment',
+    locationNote: 'Headquarters, Fremont, California. Factories are not shown.',
+    riskReason: 'In fiscal 2026, 54% of Lam’s equipment and upgrade revenue came from foundry and 39% from memory.',
+    details: 
+      'Lam Research is headquartered in Fremont, California. It describes itself as a global supplier of wafer fabrication equipment and services to the semiconductor industry. Its annual report lists deposition systems, including electrochemical, chemical vapour and atomic layer deposition, and etch systems, including conductor and dielectric etch. Tokyo Electron, another equipment maker, describes deposition as laying thin insulating or metal films on the wafer surface before device structures and wiring are formed. It describes etch as the step that defines the fine circuit pattern, formed by lithography, on a thin film coated on a wafer.' +
+      '\n\n' +
+      'Lam says its most significant customers in fiscal years 2024 to 2026 included Micron Technology, Samsung Electronics, SK hynix and TSMC.',
+    impact: 'A memory or foundry maker that buys Lam tools depends on Lam’s delivery and service.',
+    marketShare: 'In its fiscal year ended 28 June 2026, 54% of Lam’s leading- and non-leading-edge equipment and upgrade revenue came from foundry, 39% from memory and 7% from logic and integrated device manufacturing. A year earlier the shares were 45%, 42% and 13%. These are shares of Lam’s revenue. They are not market shares.',
     country: 'USA',
-    lastReviewed: MAPPER_DATA_REVIEWED,
+    leadTime: 'No lead time is given here.',
+    substitutability: 'Not assessed. Applied Materials and Tokyo Electron also make deposition and etch equipment (see their panels).',
+    mitigationOptions: ['Ask chipmakers which equipment makers each tool step depends on, and what the delivery schedule is.'],
+    supplierQuestions: ['Which Lam tools does this fab line use?', 'What is the delivery and service schedule?'],
+    signalsToWatch: ['Lam’s next annual report: whether the foundry and memory mix moves again.'],
+    evidence: [
+      { label: 'Lam Research Corporation, Form 10-K for fiscal 2026, filed 7 August 2026', url: 'https://www.sec.gov/Archives/edgar/data/707549/000070754926000037/lrcx-20260628.htm' },
+    ],
+    panelFooter: true,
+    lastReviewed: MAPPER_REMAINING_NODES_REVIEWED,
+    confidence: 'Medium',
   },
   {
     id: 'tokyo-electron',
-    name: 'Tokyo Electron',
-    coordinates: [139.7690, 35.6804],
+    name: 'Tokyo Electron (headquarters)',
+    coordinates: [139.769, 35.6804],
     type: 'Equipment',
     risk: 'Medium',
-    details: 'Major equipment supplier for coater/developer and etch.',
-    impact: 'Fab tooling shortages.',
-    marketShare: '15% of wafer fab equipment',
+    locationNote: 'Headquarters, Akasaka, Tokyo. Its subsidiary Tokyo Electron Kyushu makes coater/developers, and Tokyo Electron Miyagi makes plasma etch systems. We do not show their towns.',
+    riskReason: 'No dated share or customer figure for Tokyo Electron is given here. The label rests on its role in the coating and developing step of lithography.',
+    details: 
+      'Tokyo Electron describes lithography as uniformly coating photoresist on the wafer, exposing the circuit pattern of the photomask by scanner, and removing the photoresist selectively with a developer solution. It says these steps are often performed inline on one integrated system. A coater/developer is the machine for the coating and developing steps. Tokyo Electron also describes deposition as laying thin insulating or metal films on the wafer surface before device structures and wiring are formed. It describes etch as the step that defines the fine circuit pattern, formed by lithography, on a thin film coated on a wafer.' +
+      '\n\n' +
+      'Tokyo Electron’s products page lists deposition, lithography (coater/developer), etch and cleaning among its product categories. It says its latest coater/developer platform for 300 mm wafers supports extreme ultraviolet (EUV) process technologies. Its subsidiary Tokyo Electron Kyushu develops and makes coater/developers, cleaning systems and 3D packaging systems. Tokyo Electron Miyagi develops and makes plasma etch systems.',
+    impact: 'A chipmaker’s lithography line that uses Tokyo Electron coater/developers depends on its Japanese plants and its support.',
     country: 'Japan',
-    lastReviewed: MAPPER_DATA_REVIEWED,
+    leadTime: 'No lead time is given here.',
+    substitutability: 'Not assessed. This panel gives no figure for how easily a fab can switch coater/developer suppliers.',
+    mitigationOptions: ['Ask chipmakers which coater/developer and etch suppliers each line depends on.'],
+    supplierQuestions: ['Which Tokyo Electron tools does this line use?', 'What is the service and delivery schedule?'],
+    signalsToWatch: ['Tokyo Electron’s next results and product announcements for EUV coater/developers.'],
+    evidence: [
+      { label: 'Tokyo Electron Ltd., company summary, read 2 December 2026', url: 'https://www.tel.com/about/summary/' },
+      { label: 'Tokyo Electron Ltd., products page, read 2 December 2026', url: 'https://www.tel.com/product/' },
+      { label: 'Tokyo Electron Ltd., locations page, read 2 December 2026', url: 'https://www.tel.com/about/locations/' },
+    ],
+    panelFooter: true,
+    lastReviewed: MAPPER_REMAINING_NODES_REVIEWED,
+    confidence: 'Medium',
   },
   {
     id: 'zeiss-oberkochen',
@@ -753,49 +913,120 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
   },
   {
     id: 'amd-santaclara',
-    name: 'AMD Santa Clara',
+    name: 'AMD (Santa Clara)',
     coordinates: [-121.9778, 37.3818],
     type: 'Design',
-    risk: 'Low',
-    details: 'CPU and GPU design. Key competitor to Intel and Nvidia.',
-    impact: 'Reduced competition in processor market.',
+    risk: 'High',
+    locationNote: 'Executive offices, Santa Clara, California. AMD uses outside foundries to make its chips.',
+    riskReason: 'AMD relies on TSMC for all its microprocessor and graphics processing unit (GPU) wafers at 7 nanometres or smaller.',
+    details: 
+      'AMD’s annual report says it uses third-party wafer foundries to fabricate the silicon wafers for all its products. It relies on TSMC for all wafers for microprocessor and GPU products at 7 nanometres or smaller. It relies primarily on GlobalFoundries for wafers for those products at larger process nodes.' +
+      '\n\n' +
+      'AMD says demand for its data centre AI accelerators was strong in 2025 as hyperscale customers, original equipment manufacturers (OEMs) and original design manufacturers (ODMs) deployed its AMD Instinct MI350X Series GPUs.',
+    impact: 'An AMD microprocessor or GPU made at 7 nanometres or smaller depends on TSMC.',
     country: 'USA',
-    lastReviewed: MAPPER_DATA_REVIEWED,
+    // Scores held at this node's previous values so no ranking under the PM03 recording profile moves; the label comes from the content file. Remove this line to score from the label.
+    riskProfile: { exposure: 3, substitutability: 3, leadTime: 3, geopolitical: 3 },
+    leadTime: 'No lead time is given here.',
+    substitutability: 'Low for microprocessor and GPU wafers at 7 nanometres or smaller on AMD’s own account: it names only TSMC for them.',
+    mitigationOptions: ['Ask AMD or your system supplier which AMD products depend on TSMC wafers and what allocation is secured.'],
+    supplierQuestions: ['Which foundry makes this AMD part?', 'What happens to our deliveries if TSMC capacity is short?'],
+    signalsToWatch: ['AMD’s next annual report: the foundry paragraph; and TSMC’s statements on advanced capacity.'],
+    evidence: [
+      { label: 'Advanced Micro Devices, Inc., Form 10-K for fiscal 2025, filed 4 February 2026', url: 'https://www.sec.gov/Archives/edgar/data/2488/000000248826000018/amd-20251227.htm' },
+    ],
+    panelFooter: true,
+    lastReviewed: MAPPER_REMAINING_NODES_REVIEWED,
+    confidence: 'High',
+    // The content file tags this node ['ai-accelerators']. Not applied here: each tag moves ranking orders under the PM03 recording profile (see the build-outputs note). Add the tag after the film is recorded.
   },
   {
     id: 'arm-cambridge',
-    name: 'ARM Cambridge',
+    name: 'Arm (Cambridge)',
     coordinates: [0.1218, 52.2053],
     type: 'Design',
     risk: 'Medium',
-    details: 'Dominant mobile/embedded CPU architecture. 99% of smartphones.',
-    impact: 'Mobile and IoT chip design disruption.',
-    marketShare: '99% of mobile CPUs',
-    country: 'UK',
-    lastReviewed: MAPPER_DATA_REVIEWED,
+    locationNote: 'Principal executive offices, Cambridge, United Kingdom.',
+    riskReason: 'Arm says it has held more than 99% of the mobile applications processor market for many years. That is Arm’s own claim.',
+    details: 
+      'Arm Holdings says its primary business is licensing its intellectual property to semiconductor companies and others so they can design their chips. As of March 2026 it also offers its own silicon, the Arm AGI central processing unit (CPU).' +
+      '\n\n' +
+      'Arm says Arm-based chips have been gaining share in cloud compute as cloud service providers deploy Arm in their own in-house data centre chips. NVIDIA says its Grace CPU Superchip packs 144 Arm Neoverse V2 cores into a single module.' +
+      '\n\n' +
+      'Arm says its Neoverse V series processors meet or exceed US and UK export-control thresholds. It says that it needs export licences before it delivers them to customers in China.',
+    impact: 'A chip that uses Arm cores depends on Arm’s licence terms. Where those cores are from Arm’s Neoverse V series, Arm says it needs US and UK export licences before it delivers them to customers in China.',
+    marketShare: 'Arm says it has maintained a market share of more than 99% in the mobile applications processor market for many years, because all key mobile operating systems depend on Arm processors. Arm describes the mobile applications processor as the primary chip in a smartphone, which runs the operating system and applications and controls many of the device’s functions. This is Arm’s own claim, with no outside basis given.',
+    country: 'United Kingdom',
+    leadTime: 'No lead time is given here.',
+    substitutability: 'Not assessed. This panel gives no figure for chips that use other designs.',
+    mitigationOptions: ['Ask your chip suppliers which of their products use Arm designs, and whether any sales to China need export licences.'],
+    supplierQuestions: ['Does this chip use Arm cores?', 'Which licence covers them?', 'Do export rules limit where it can ship?'],
+    signalsToWatch: ['Changes to US or UK export rules for Arm’s processors; Arm’s next annual report.'],
+    evidence: [
+      { label: 'Arm Holdings plc, Form 20-F for the year ended 31 March 2026, filed 26 May 2026', url: 'https://www.sec.gov/Archives/edgar/data/1973239/000197323926000097/arm-20260331.htm' },
+      { label: 'NVIDIA, Grace CPU page, read 2 December 2026', url: 'https://www.nvidia.com/en-us/data-center/grace-cpu/' },
+    ],
+    panelFooter: true,
+    lastReviewed: MAPPER_REMAINING_NODES_REVIEWED,
+    confidence: 'Medium',
   },
   {
     id: 'qualcomm-sandiego',
-    name: 'Qualcomm San Diego',
+    name: 'Qualcomm (San Diego)',
     coordinates: [-117.1611, 32.7157],
     type: 'Design',
-    risk: 'Low',
-    details: 'Mobile SoC and modem design. 5G IP leader.',
-    impact: 'Mobile connectivity and SoC supply issues.',
-    marketShare: '30% of mobile SoCs',
+    risk: 'Medium',
+    locationNote: 'Headquarters, San Diego, California.',
+    riskReason: 'Qualcomm names TSMC, Samsung Electronics and GlobalFoundries as primary foundry suppliers.',
+    details: 
+      'Qualcomm’s annual report says its chip business uses a fabless production model, apart from certain radio-frequency front-end modules and radio-frequency filter products. Qualcomm explains that fabless means it does not own or operate the foundries that make the silicon wafers for its chips, and relies mainly on third parties for wafer fabrication, assembly, packaging and most testing. It names TSMC, Samsung Electronics and GlobalFoundries among the primary foundry suppliers for its digital, analogue and mixed-signal, radio-frequency and power-management integrated circuits.' +
+      '\n\n' +
+      'Qualcomm says its Dragonfly data centre products, including products currently in development, are engineered to give leading performance and power efficiency across central processing units (CPUs), AI accelerators and connectivity.',
+    impact: 'A Qualcomm chip made under its fabless model depends on the outside foundry that makes it. Qualcomm’s primary foundry suppliers include TSMC, Samsung Electronics and GlobalFoundries.',
     country: 'USA',
-    lastReviewed: MAPPER_DATA_REVIEWED,
+    // Scores held at this node's previous values so no ranking under the PM03 recording profile moves; the label comes from the content file. Remove this line to score from the label.
+    riskProfile: { exposure: 3, substitutability: 3, leadTime: 3, geopolitical: 3 },
+    leadTime: 'No lead time is given here.',
+    substitutability: 'Not assessed. This panel does not say which foundry makes which Qualcomm product.',
+    mitigationOptions: ['Ask your supplier which foundry makes each Qualcomm part in your product.'],
+    supplierQuestions: ['Which foundry makes this Qualcomm part?', 'What is the second source?'],
+    signalsToWatch: ['Qualcomm’s next annual report: the foundry paragraph and the Dragonfly products’ status.'],
+    evidence: [
+      { label: 'QUALCOMM Incorporated, Form 10-K for fiscal 2026, filed 4 November 2026', url: 'https://www.sec.gov/Archives/edgar/data/804328/000080432826000128/qcom-20260927.htm' },
+    ],
+    panelFooter: true,
+    lastReviewed: MAPPER_REMAINING_NODES_REVIEWED,
+    confidence: 'Medium',
+    // The content file tags this node ['consumer-devices', 'networking']. Not applied here: each tag moves ranking orders under the PM03 recording profile (see the build-outputs note). Add the tag after the film is recorded.
   },
   {
     id: 'broadcom-sanjose',
-    name: 'Broadcom San Jose',
-    coordinates: [-121.8863, 37.3382],
+    name: 'Broadcom (Palo Alto)',
+    coordinates: [-122.147, 37.3957],
     type: 'Design',
-    risk: 'Low',
-    details: 'Networking and infrastructure chip design.',
-    impact: 'Data centre and networking equipment delays.',
+    risk: 'High',
+    locationNote: 'Headquarters, Palo Alto, California.',
+    riskReason: 'About 95% of the wafers its contract manufacturers made for Broadcom in fiscal 2025 were produced by TSMC.',
+    details: 
+      'Broadcom is headquartered in Palo Alto, California. Its annual report says its AI semiconductor solutions include custom accelerators (which it calls XPUs), Ethernet switching and routing silicon, Ethernet network interface cards, physical layer devices and optical components. It says customers of these solutions include hyperscalers and companies with AI frontier models.' +
+      '\n\n' +
+      'During fiscal year 2025, approximately 95% of the wafers manufactured by Broadcom’s contract manufacturers were produced by TSMC. Broadcom says TSMC could choose, or be required, to prioritise capacity for other customers, or to reduce or eliminate deliveries to Broadcom at short notice.',
+    impact: 'A buyer of Broadcom AI chips or networking silicon inherits Broadcom’s dependence on TSMC.',
     country: 'USA',
-    lastReviewed: MAPPER_DATA_REVIEWED,
+    // Scores held at this node's previous values so no ranking under the PM03 recording profile moves; the label comes from the content file. Remove this line to score from the label.
+    riskProfile: { exposure: 3, substitutability: 3, leadTime: 3, geopolitical: 3 },
+    leadTime: 'No lead time is given here.',
+    substitutability: 'Low on Broadcom’s own account: about 95% of the wafers its contract manufacturers made in fiscal 2025 came from one foundry.',
+    mitigationOptions: ['Ask Broadcom or your system supplier what TSMC allocation is secured for the parts in your product.'],
+    supplierQuestions: ['Which Broadcom parts in this product are made at TSMC?', 'What second source, if any, is qualified?'],
+    signalsToWatch: ['Broadcom’s fiscal 2026 annual report (due around mid-December 2026): whether the TSMC share changes.'],
+    evidence: [
+      { label: 'Broadcom Inc., Form 10-K for fiscal 2025, filed 18 December 2025', url: 'https://www.sec.gov/Archives/edgar/data/1730168/000173016825000121/avgo-20251102.htm' },
+    ],
+    panelFooter: true,
+    lastReviewed: MAPPER_REMAINING_NODES_REVIEWED,
+    confidence: 'High',
+    // The content file tags this node ['ai-accelerators', 'networking']. Not applied here: each tag moves ranking orders under the PM03 recording profile (see the build-outputs note). Add the tag after the film is recorded.
   },
 
   // === PACKAGING AND SUBSTRATES ===
@@ -993,43 +1224,69 @@ export const SUPPLY_CHAIN_NODES: SupplyChainNode[] = [
   // === IP AND DESIGN SOFTWARE ===
   {
     id: 'eda-us',
-    name: 'EDA Software Stack',
-    coordinates: [-121.8949, 37.3394],
+    name: 'EDA software (Synopsys, Cadence, Siemens EDA)',
+    placement: 'none',
     type: 'IP',
-    risk: 'High',
-    details: 'Chip design depends on specialised electronic design automation tools and IP ecosystems concentrated in a small supplier base.',
-    impact: 'Design schedules slip, export-controlled customers lose access, and silicon respins become harder.',
-    marketShare: 'Concentrated US-led EDA ecosystem',
-    country: 'USA',
+    risk: 'Medium',
+    locationNote: 'Not placed on the map: this node groups software vendors. Synopsys is headquartered in Sunnyvale, California, and Cadence in San Jose, California.',
+    riskReason: 'Synopsys says China export controls, including a licence requirement imposed on 29 May 2025 and rescinded on 2 July 2025, have negatively affected its business in China.',
+    details: 
+      'Synopsys describes electronic design automation (EDA) as the software that engineers use to design and test integrated circuits, also known as chips.' +
+      '\n\n' +
+      'Synopsys, headquartered in Sunnyvale, California, calls itself a global leader in supplying EDA software. Cadence, headquartered in San Jose, California, names Synopsys, Ansys (acquired by Synopsys) and Siemens EDA among its key competitors. It also lists emerging players in China, including Huada Empyrean and Primarius.' +
+      '\n\n' +
+      'On 29 May 2025 the US Bureau of Industry and Security (BIS) sent Synopsys a letter imposing a licence requirement for EDA software and technology where a party to the transaction is in China. BIS rescinded those restrictions on 2 July 2025. Synopsys also reports standing BIS rules that restrict exports of electronic computer-aided design software specially designed for certain integrated circuits, and control such software for advanced packaging involving multiple chips.',
+    impact: 'A chip design flow runs on software from a small group of vendors, and US export rules on that software have changed within months.',
+    country: 'Non-geographic',
+    // Scores held at this node's previous values so no ranking under the PM03 recording profile moves; the label comes from the content file. Remove this line to score from the label.
     riskProfile: { exposure: 7, substitutability: 8, leadTime: 8, geopolitical: 8 },
-    leadTime: 'EDA migration is a deep engineering change, not a procurement swap.',
-    substitutability: 'Low for complex chips already built around specific toolchains.',
-    mitigationOptions: ['Inventory design-tool dependency in strategic suppliers', 'Track export-control exposure', 'Ask ASIC vendors about toolchain continuity'],
-    supplierQuestions: ['Which EDA tools and IP blocks are used?', 'Could export controls affect access?', 'What is the validated fallback flow?'],
-    signalsToWatch: ['US export-control updates', 'EDA vendor licensing changes', 'China substitution policy'],
-    evidence: [SOURCE_CSET, SOURCE_OECD_2025],
-    lastReviewed: MAPPER_DATA_REVIEWED,
-    confidence: 'High',
+    leadTime: 'No lead time is given here.',
+    substitutability: 'Not assessed. Cadence lists emerging EDA players in China, and this panel says nothing about whether they could replace the vendors named here.',
+    mitigationOptions: ['Ask your chip design suppliers which EDA vendors their flow depends on, and whether export rules could limit their access.'],
+    supplierQuestions: ['Which EDA vendor does this design flow use?', 'Do export rules limit where it can run?'],
+    signalsToWatch: ['New BIS rules on EDA software; Synopsys’s and Cadence’s next annual reports.'],
+    evidence: [
+      { label: 'Synopsys, Inc., Form 10-K for fiscal 2025, filed 22 December 2025', url: 'https://www.sec.gov/Archives/edgar/data/883241/000088324125000028/snps-20251031.htm' },
+      { label: 'Cadence Design Systems, Inc., Form 10-K for fiscal 2025, filed 19 February 2026', url: 'https://www.sec.gov/Archives/edgar/data/813672/000081367226000016/cdns-20251231.htm' },
+    ],
+    panelFooter: true,
+    lastReviewed: MAPPER_REMAINING_NODES_REVIEWED,
+    confidence: 'Medium',
     affects: ['ai-accelerators', 'automotive-mcus', 'industrial-control', 'networking', 'consumer-devices'],
   },
   {
     id: 'gallium-germanium-china',
-    name: 'Gallium/Germanium Processing',
-    coordinates: [116.4074, 39.9042],
+    name: 'Gallium and germanium (China)',
+    placement: 'country',
     type: 'Material',
     risk: 'High',
-    details: 'Export-controlled critical materials used across compound semiconductors, optoelectronics, and adjacent electronics supply chains.',
-    impact: 'Pressure on power electronics, RF, optical components, and strategic materials pricing.',
-    marketShare: 'China-dominant processing leverage',
+    locationNote: 'Country level. The figures are for China as a whole, with no single site shown.',
+    riskReason: 'The US Geological Survey says China accounted for 99% of worldwide primary low-purity gallium production, in its estimates for 2025.',
+    details: 
+      'The US Geological Survey’s February 2026 summary, which reports estimates for 2025, says China accounted for 99% of worldwide primary low-purity gallium production. It also says China continued to be the leading global producer and exporter of germanium metal in 2025, and gives no germanium figure.' +
+      '\n\n' +
+      'The survey says gallium arsenide (GaAs) is used to make compound semiconductor wafers for integrated circuits and optoelectronic devices, and that gallium nitride (GaN) is used to make integrated circuits and optoelectronic devices. Its main US end uses for germanium were fibre optics, infrared optics, semiconductor applications and solar cells, and radiation detectors.' +
+      '\n\n' +
+      'China introduced export licensing for gallium and germanium in August 2023. It banned all exports of both to the US in December 2024. The survey records that China lifted its gallium ban for one year in November 2025.' +
+      '\n\n' +
+      'On 24 November 2026 China’s commerce ministry announced that it is suspending a clause of its December 2024 notice. That clause says exports to the US of dual-use items related to gallium, germanium, antimony and superhard materials are in principle not permitted. The suspension runs from 28 November 2026 to 27 January 2027. China’s Export Control Law defines dual-use items as goods, technology and services that have civilian uses and also military uses or can help raise military potential.',
+    impact: 'A product that needs gallium or germanium inputs is exposed to Chinese export policy. The suspension runs to 27 January 2027. The sources behind this tool do not say what happens after that date.',
     country: 'China',
+    // Scores held at this node's previous values so no ranking under the PM03 recording profile moves; the label comes from the content file. Remove this line to score from the label.
     riskProfile: { exposure: 7, substitutability: 7, leadTime: 7, geopolitical: 9 },
-    leadTime: 'Alternative refining and qualification can take multiple quarters or longer.',
-    substitutability: 'Medium to low depending on component class.',
-    mitigationOptions: ['Identify compound semiconductor exposure', 'Track supplier country-of-origin declarations', 'Pre-qualify non-China material channels where possible'],
-    supplierQuestions: ['Do components use gallium or germanium inputs?', 'What country-of-origin controls apply?', 'Are alternate material suppliers qualified?'],
-    signalsToWatch: ['China export licensing changes', 'Critical minerals price spikes', 'EU/US strategic stockpile announcements'],
-    evidence: [SOURCE_OECD_2025],
-    lastReviewed: MAPPER_DATA_REVIEWED,
+    leadTime: 'The suspension runs to 27 January 2027.',
+    substitutability: 'Not assessed. This panel gives no figure for production outside China.',
+    mitigationOptions: ['Ask your suppliers where the gallium and germanium in their components come from. Then ask what stock they hold against the suspension ending.'],
+    supplierQuestions: ['Does this component contain gallium or germanium?', 'Where was the metal produced?'],
+    signalsToWatch: ['Any notice from China’s commerce ministry before 27 January 2027.'],
+    evidence: [
+      { label: 'US Geological Survey, Mineral Commodity Summaries 2026, February 2026: Gallium', url: 'https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-gallium.pdf' },
+      { label: 'US Geological Survey, Mineral Commodity Summaries 2026, February 2026: Germanium', url: 'https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-germanium.pdf' },
+      { label: 'Ministry of Commerce of the PRC, Announcement No. 59 of 2026, 24 November 2026', url: 'https://www.mofcom.gov.cn/zwgk/zcfb/art/2026/art_69b3633579184af38198463be8116ebf.html' },
+      { label: 'Ministry of Commerce of the PRC, Announcement No. 46 of 2024, 3 December 2024', url: 'https://www.mofcom.gov.cn/zwgk/zcfb/art/2024/art_3d5e990b43424e60828030f58a547b60.html' },
+    ],
+    panelFooter: true,
+    lastReviewed: MAPPER_REMAINING_NODES_REVIEWED,
     confidence: 'Medium',
     affects: ['automotive-mcus', 'industrial-control', 'networking'],
   },
@@ -1070,6 +1327,17 @@ export const SUPPLY_CHAIN_CONNECTIONS: SupplyChainConnection[] = [
   { from: 'zeiss-oberkochen', to: 'asml-veldhoven', type: 'equipment', label: 'Optics; Zeiss calls its EUV optics a crucial part of ASML’s EUV systems' },
   { from: 'trumpf-germany', to: 'asml-veldhoven', type: 'equipment', label: 'CO2 laser for ASML’s EUV systems (TRUMPF’s statements)' },
   { from: 'asml-veldhoven', to: 'sk-hynix-icheon', type: 'equipment', label: 'High NA EUV system assembled at M16, Icheon (SK hynix, September 2025)' },
+
+  // Second batch (node-content file, 2 December 2026, "Edges the pack supports restoring"; no label text was
+  // written, so none is set). Company-level links, drawn to the named site node. Only links that touch none of the
+  // four PM03 film nodes are added here: the five that do (Lam to TSMC, TSMC to AMD, Qualcomm and Broadcom, Siltronic
+  // to TSMC) wait until after the film, because each would change a film node's panel.
+  { from: 'lam-fremont', to: 'samsung-pyeongtaek', type: 'equipment' }, // R1, MR38
+  { from: 'lam-fremont', to: 'sk-hynix-icheon', type: 'equipment' }, // R2, MR38
+  { from: 'lam-fremont', to: 'micron-hiroshima', type: 'equipment' }, // R3, MR38
+  { from: 'samsung-pyeongtaek', to: 'qualcomm-sandiego', type: 'product' }, // R7, MR52
+  { from: 'siltronic-germany', to: 'samsung-pyeongtaek', type: 'material' }, // R10, MR30
+  { from: 'arm-cambridge', to: 'nvidia-santaclara', type: 'ip' }, // R11, MR49
 ]
 
 // --- Utility Functions ---
@@ -1176,7 +1444,7 @@ export const FOOTPRINT_RELEVANCE = {
   elsewhere: 4,
 } as const
 
-const EUROPE_COUNTRIES = ['Netherlands', 'Germany', 'Ireland', 'UK']
+const EUROPE_COUNTRIES = ['Netherlands', 'Germany', 'Ireland', 'UK', 'United Kingdom']
 const ASIA_COUNTRIES = ['Taiwan', 'South Korea', 'Japan', 'China']
 
 /**
@@ -1456,7 +1724,7 @@ export const SUPPLY_CHAIN_SCENARIOS: SupplyChainScenario[] = [
       'eda-us': 10,
       'rare-earths-china': 9,
       'asml-veldhoven': 8,
-      'photoresist-japan': 6,
+      'jsr-tokyo': 6,
     },
     responseMoves: ['Screen supplier exposure to controlled countries', 'Confirm licence dependencies', 'Build an export-control watchlist for critical components'],
   },

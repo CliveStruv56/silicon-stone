@@ -233,13 +233,21 @@ describe('supply chain mapper sourced content', () => {
   const node = (id: string) => SUPPLY_CHAIN_NODES.find(n => n.id === id)!
   const edge = (from: string, to: string) => SUPPLY_CHAIN_CONNECTIONS.some(c => c.from === from && c.to === to)
 
+  const REMAINING = [
+    'intel-ireland', 'globalfoundries-dresden', 'neon-gas', 'rare-earths-china', 'sumco-japan', 'jsr-tokyo', 'tok-kawasaki',
+    'siltronic-germany', 'amat-santaclara', 'lam-fremont', 'tokyo-electron', 'amd-santaclara', 'arm-cambridge',
+    'qualcomm-sandiego', 'broadcom-sanjose', 'eda-us', 'gallium-germanium-china',
+  ]
+
   it('stamps every rewritten node with the same review date, and leaves the others on theirs', () => {
     // TRUMPF was checked and rewritten a day later and carries its own date.
     const dates = new Set(REWRITTEN.filter(id => id !== 'trumpf-germany').map(id => node(id).lastReviewed))
     expect([...dates]).toEqual(['2026-12-01'])
     expect(node('trumpf-germany').lastReviewed).toBe('2026-12-02')
+    // The second batch (2 December 2026) carries its own stamp.
+    for (const id of REMAINING) expect(node(id).lastReviewed, id).toBe('2026-12-02')
     for (const n of SUPPLY_CHAIN_NODES) {
-      if (!REWRITTEN.includes(n.id)) expect(n.lastReviewed, n.id).toBe('2026-05-11')
+      if (!REWRITTEN.includes(n.id) && !REMAINING.includes(n.id)) expect(n.lastReviewed, n.id).toBe('2026-05-11')
     }
   })
 
@@ -250,6 +258,9 @@ describe('supply chain mapper sourced content', () => {
       'tsmc-hsinchu>tsmc-cowos', 'tsmc-arizona>nvidia-santaclara', 'zeiss-oberkochen>asml-veldhoven',
       'ibiden>nvidia-santaclara', 'other-nvidia-substrate-makers>nvidia-santaclara',
       'hbm-korea>tsmc-cowos', 'asml-veldhoven>sk-hynix-icheon', 'trumpf-germany>asml-veldhoven', 'amkor-arizona>nvidia-santaclara',
+      // second batch: the links the research pack supports that touch none of the PM03 film nodes
+      'lam-fremont>samsung-pyeongtaek', 'lam-fremont>sk-hynix-icheon', 'lam-fremont>micron-hiroshima',
+      'samsung-pyeongtaek>qualcomm-sandiego', 'siltronic-germany>samsung-pyeongtaek', 'arm-cambridge>nvidia-santaclara',
     ].sort()
     expect(SUPPLY_CHAIN_CONNECTIONS.map(c => `${c.from}>${c.to}`).sort()).toEqual(allowed)
   })
@@ -307,5 +318,91 @@ describe('supply chain mapper sourced content', () => {
     expect(text('abf-substrates-japan')).not.toMatch(/30% ABF|price rise/)
     expect(text('tsmc-arizona')).not.toMatch(/4 December|groundbreaking/)
     expect(text('trumpf-germany')).not.toMatch(/Sole supplier|100% of EUV|impossible without/)
+  })
+})
+
+// The second batch of nodes (content file of 2 December 2026, passed fact-check and brand voice).
+describe('supply chain mapper remaining nodes', () => {
+  const node = (id: string) => SUPPLY_CHAIN_NODES.find(n => n.id === id)
+  const REMAINING = [
+    'intel-ireland', 'globalfoundries-dresden', 'neon-gas', 'rare-earths-china', 'sumco-japan', 'jsr-tokyo', 'tok-kawasaki',
+    'siltronic-germany', 'amat-santaclara', 'lam-fremont', 'tokyo-electron', 'amd-santaclara', 'arm-cambridge',
+    'qualcomm-sandiego', 'broadcom-sanjose', 'eda-us', 'gallium-germanium-china',
+  ]
+  const FILM = ['tsmc-hsinchu', 'tsmc-cowos', 'asml-veldhoven', 'hbm-korea']
+
+  it('has removed the Hillsboro and palladium nodes, and the old neon and photoresist ids', () => {
+    for (const id of ['intel-oregon', 'palladium-russia', 'neon-ukraine', 'photoresist-japan']) expect(node(id), id).toBeUndefined()
+    expect(new Set(SUPPLY_CHAIN_NODES.map(n => n.id)).size).toBe(SUPPLY_CHAIN_NODES.length)
+  })
+
+  it('gives every second-batch node a risk label reason, a location note, source links and the panel footer flag', () => {
+    for (const id of REMAINING) {
+      const n = node(id)!
+      expect(n, id).toBeDefined()
+      expect(n.riskReason?.trim().length, id).toBeGreaterThan(0)
+      expect(n.locationNote?.trim().length, id).toBeGreaterThan(0)
+      expect(n.evidence?.length, id).toBeGreaterThan(0)
+      for (const e of n.evidence ?? []) expect(e.url, id).toMatch(/^https:\/\//)
+      expect(n.panelFooter, id).toBe(true)
+    }
+  })
+
+  it('shows neon and EDA as non-geographic, and rare earths and gallium and germanium at country level, with no marker', () => {
+    for (const id of ['neon-gas', 'eda-us']) {
+      expect(node(id)!.placement, id).toBe('none')
+      expect(node(id)!.country, id).toBe('Non-geographic')
+      expect(hasCoordinates(node(id)!), id).toBe(false)
+    }
+    for (const id of ['rare-earths-china', 'gallium-germanium-china']) {
+      expect(node(id)!.placement, id).toBe('country')
+      expect(node(id)!.country, id).toBe('China')
+      expect(hasCoordinates(node(id)!), id).toBe(false)
+    }
+  })
+
+  it('leaves the four PM03 film nodes without the new fields', () => {
+    for (const id of FILM) {
+      const n = node(id)!
+      expect(n.placement, id).toBeUndefined()
+      expect(n.locationNote, id).toBeUndefined()
+      expect(n.riskReason, id).toBeUndefined()
+      expect(n.panelFooter, id).toBeUndefined()
+    }
+  })
+
+  it('draws every connection whose two ends both have a marker, and only the HBM and grouped-substrate links go undrawn', () => {
+    const undrawn = SUPPLY_CHAIN_CONNECTIONS.filter(c => !hasCoordinates(node(c.from)!) || !hasCoordinates(node(c.to)!))
+    expect(undrawn.map(c => `${c.from}>${c.to}`).sort()).toEqual(['hbm-korea>tsmc-cowos', 'other-nvidia-substrate-makers>nvidia-santaclara'])
+  })
+
+  it('keeps the recording profile ranking of the film nodes, and the top five of every scenario, as they were before this batch', () => {
+    // AI infrastructure / accelerator buyer, AI accelerators / GPUs, single-source or unclear, Europe-facing.
+    const recording: ExposureProfile = { industry: 'ai-infrastructure', chipExposure: 'ai-accelerators', sourcingFlexibility: 'single-source', geography: 'europe' }
+    const top5: Record<ScenarioId, string[]> = {
+      baseline: ['tsmc-hsinchu', 'tsmc-tainan', 'asml-veldhoven', 'tsmc-cowos', 'zeiss-oberkochen'],
+      'taiwan-disruption': ['tsmc-hsinchu', 'tsmc-tainan', 'tsmc-cowos', 'hbm-korea', 'nvidia-santaclara'],
+      'euv-constraint': ['asml-veldhoven', 'zeiss-oberkochen', 'trumpf-germany', 'tsmc-hsinchu', 'tsmc-tainan'],
+      'hbm-shortage': ['tsmc-cowos', 'hbm-korea', 'sk-hynix-icheon', 'samsung-pyeongtaek', 'tsmc-hsinchu'],
+      'export-controls': ['eda-us', 'asml-veldhoven', 'rare-earths-china', 'gallium-germanium-china', 'jsr-tokyo'],
+    }
+    for (const scenario of SCENARIOS) expect(ids(getTopExposureNodes(recording, scenario, 5)), scenario).toEqual(top5[scenario])
+    const score = (id: string, scenario: ScenarioId) => scoreNodeForExposure(node(id)!, recording, scenario).toFixed(3)
+    expect([score('tsmc-hsinchu', 'baseline'), score('tsmc-cowos', 'baseline'), score('asml-veldhoven', 'baseline'), score('hbm-korea', 'baseline')])
+      .toEqual(['9.115', '8.940', '8.950', '8.065'])
+    expect([score('asml-veldhoven', 'export-controls'), score('hbm-korea', 'euv-constraint'), score('hbm-korea', 'hbm-shortage')])
+      .toEqual(['8.450', '5.365', '8.965'])
+  })
+
+  it('prints the reason and the location note in the export', () => {
+    const n = node('rare-earths-china')!
+    const topNodes = [{ ...n, exposureScore: 7 }]
+    const md = supplyChainMapperMarkdown({
+      profile: { industry: 'ai-infrastructure', chipExposure: 'ai-accelerators', sourcingFlexibility: 'single-source', geography: 'europe' },
+      scenario: SUPPLY_CHAIN_SCENARIOS[0], topNodes, selectedNode: n, selectedNodeExposureScore: 7,
+    })
+    expect(md).toContain(n.riskReason!)
+    expect(md).toContain(n.locationNote!)
+    expect(md).toContain(PANEL_SOURCE_FOOTER)
   })
 })
