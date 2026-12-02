@@ -42,7 +42,7 @@ const METHOD = [
   },
   {
     title: 'Stress-test',
-    body: 'Run the map against the five published scenarios (Taiwan disruption, an EUV constraint, an HBM shortage, export-control escalation and baseline) and one built around the event your board is actually asking about.',
+    body: 'Run the map against the five published scenarios (Taiwan supply interruption, an EUV constraint, an HBM shortage, export-control escalation and baseline) and one built around the event your board is actually asking about.',
   },
   {
     title: 'Put the questions to suppliers',
