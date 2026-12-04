@@ -17,6 +17,8 @@ const BRIEFINGS_QUERY = `
     stoneTruth,
     impactScore,
     intelligenceTier,
+    contentType,
+    "hasVideo": defined(video.url),
     publishedAt,
     personas,
     methodologyPillars,

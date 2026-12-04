@@ -42,6 +42,9 @@ SANITY_CATEGORIES_QUERY = """*[_type == "category"] | order(title asc) {
 # path sets a tier, and a tierless article was published but unbrowsable.
 # While this copy disagreed, the four untiered articles rendered in the SSR
 # HTML and vanished the moment the client refreshed from here.
+# contentType and hasVideo feed the /intelligence format filter and the
+# Practical Move badge (derived in src/lib/article-format.ts). Until this copy
+# is redeployed the client fills them in from the server render.
 SANITY_BRIEFINGS_QUERY = """*[_type == "article" && !(_id in path("drafts.**")) && defined(slug.current)]
 | order(coalesce(publishedAt, _updatedAt) desc) [0...60] {
   _id,
@@ -51,6 +54,8 @@ SANITY_BRIEFINGS_QUERY = """*[_type == "article" && !(_id in path("drafts.**")) 
   stoneTruth,
   impactScore,
   intelligenceTier,
+  contentType,
+  "hasVideo": defined(video.url),
   publishedAt,
   personas,
   methodologyPillars,
