@@ -69,4 +69,18 @@ describe('the intelligence feed query', () => {
     const filters = COPIES.map((file) => briefingsFilter(read(file)))
     expect(new Set(filters).size, filters.join('\n')).toBe(1)
   })
+
+  // The format filter and the Practical Move badge read these two fields
+  // through src/lib/article-format.ts. A copy that drops one silently files
+  // every article under "All Formats" whenever that copy answers.
+  it('projects the format fields in all four copies', () => {
+    for (const file of COPIES) {
+      const source = read(file)
+      const start = source.search(/BRIEFINGS_QUERY\s*=/)
+      if (start < 0) throw new Error(`BRIEFINGS_QUERY not found in ${file} — this check has gone blind`)
+      const projection = source.slice(start, source.indexOf('categories[]', start))
+      expect(projection, file).toMatch(/^\s*contentType,$/m)
+      expect(projection, file).toContain('"hasVideo": defined(video.url),')
+    }
+  })
 })

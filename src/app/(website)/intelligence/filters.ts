@@ -1,4 +1,7 @@
 import { PERSONAS } from '@/lib/personas'
+import type { ArticleFormat } from '@/lib/article-format'
+
+export { getFormatParam } from '@/lib/article-format'
 
 // Shared between the server page (SSR-filtered deep links, P1-5) and the
 // client feed (popstate URL sync) — keep this module free of 'use client'.
@@ -9,6 +12,7 @@ export interface FeedFilters {
   persona: string | null
   tier: IntelligenceTier | null
   topic: string | null
+  format: ArticleFormat | null
 }
 
 export function getPersonaParam(value: string | null): string | null {

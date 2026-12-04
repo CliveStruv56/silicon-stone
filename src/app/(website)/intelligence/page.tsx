@@ -2,7 +2,7 @@ import { client } from '@/sanity/lib/client'
 import { urlFor } from '@/sanity/lib/image'
 import { getSeriesPromo } from '@/lib/series-promo'
 import { IntelligenceFeed, type Article } from './IntelligenceFeed'
-import { getPersonaParam, getTierParam, getTopicParam } from './filters'
+import { getFormatParam, getPersonaParam, getTierParam, getTopicParam } from './filters'
 
 // Published-only feed query — mirrors /api/briefings so the server-rendered list
 // matches what the client refreshes to (F13). Rendering the list (with
@@ -13,6 +13,9 @@ import { getPersonaParam, getTierParam, getTopicParam } from './filters'
 // does the ranking (featured = newest; panels = impact, with an age deduction).
 // It used to order by impact and keep 20, which would have dropped a fresh
 // low-impact article before the feed ever saw it. Keep all four copies in step.
+//
+// `contentType` and `hasVideo` feed the format filter and badge; the format
+// itself is derived in ONE place, src/lib/article-format.ts.
 //
 // It does NOT require `defined(intelligenceTier)`. It did until 2026-08-21, and
 // because nothing on the hand-made Studio path sets a tier, an article could
@@ -31,6 +34,8 @@ const BRIEFINGS_QUERY = `
     stoneTruth,
     impactScore,
     intelligenceTier,
+    contentType,
+    "hasVideo": defined(video.url),
     publishedAt,
     personas,
     methodologyPillars,
@@ -89,6 +94,7 @@ export default async function IntelligencePage({
         persona: getPersonaParam(first(params.persona)),
         tier: getTierParam(first(params.tier)),
         topic: getTopicParam(first(params.topic)),
+        format: getFormatParam(first(params.format)),
       }}
     />
   )
