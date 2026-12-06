@@ -154,21 +154,40 @@ Same as Task 3, format **Signal**. Prefix the title `TEST — `.
 - Intelligence Tier chosen by the model (likely *Briefing*).
 - **A fact-check starts by itself.** Within a few minutes the document badge
   reads *Fact-check running*, then a verdict.
-- The **Fact Check** tab fills with a summary, counts and per-claim rows.
-- **Citations may appear**: the fact-check appends primary sources it verified.
+- The **Fact Check** tab fills with a summary, counts and per-claim rows. At the
+  top: a caution card reading *"Automated second opinion: flags to review, not
+  fixes to apply."*, the standing line (flags, not findings; the fact-checker
+  rules on each one), and a **"Copy flags for the fact-checker"** button.
+- Verdicts read as the tool's opinion (*No issue found by the tool*, *Flagged:
+  possibly inaccurate*, …), never plain *Accurate* / *Inaccurate*. Each claim
+  shows **Kind of source the verdict rests on**. The badge counts flags *to rule
+  on* and never says *clean*.
+- **The Sources list does not change.** Claims that verified accurate may show
+  **"Checker-suggested sources (not on the Sources list)"**, read-only, with no
+  add button. Confirm Sources / Citations holds exactly what it held before.
+- **The body does not change.** Compare the body before and after the run.
 
 **Then test the claim controls:**
-1. Open a claim with a suggested revision.
-2. Edit the revision text.
-3. Press **"Insert into article"**. Confirm the body changes and the claim is
-   marked applied.
-4. If the paragraph had a link or bold text, confirm you get the warning that
-   formatting was simplified — and check that paragraph. The link is flattened,
-   not restyled.
-5. **Watch the badge count down** (since 21 August 2026). It reads
-   *major issues (N to address)* and drops a grade as you apply the inaccurate
-   ones. With every flagged claim addressed it reads **"N revisions applied"** —
-   deliberately not *clean*, because inserting a revision verifies nothing.
+1. Open a flagged claim. Confirm there is a reviewer note (*What the tool thinks
+   is wrong (reviewer note, not article text)*) and **no** suggested wording field
+   on a new report. On an older report, the suggested wording field is read-only
+   and titled as not for publication.
+2. Confirm there is **no** button of any kind under the claim: no "Insert into
+   article", no "Copy revision" (removed 24 November 2026 after checker wording
+   reached a live Briefing).
+3. Confirm the note under the claim says it is a flag from an automated second
+   opinion, that the fact-checker rules on it before the article changes, and
+   whether the original passage is still in the body.
+4. Press **"Copy flags for the fact-checker"** and paste into a text editor. The
+   first line says the flags are unverified and not for publication; every claim
+   has a verdict label, reasoning, kind of source, sources, and a blank
+   *"Fact-checker ruling:"* line; flagged claims come first; there is no
+   suggested article wording anywhere in it.
+5. Edit the paragraph by hand and confirm the body changes only by what you typed.
+
+**On an older report with an "applied" claim** (if one exists): the badge reads
+*"Studio check: tool wording in text (N)"* in red, and Publish shows *"N passage(s)
+may carry wording inserted from a Studio fact-check suggestion"*.
 
 **Watch for:** the badge stuck on *Fact-check running*. Recovery is time-based —
 wait 10 minutes, then run it again from the document menu.

@@ -7,7 +7,7 @@ vi.mock('@/sanity/env', () => ({
   projectId: 'testproj',
 }))
 
-import { parseExtractedClaims, parseVerificationResults } from './fact-check'
+import { capVerdictToBasis, parseExtractedClaims, parseVerificationResults } from './fact-check'
 
 /**
  * These cover the failure that made claim extraction unusable on the articles
@@ -78,22 +78,52 @@ QUERY: an orphan query`
 })
 
 describe('parseVerificationResults', () => {
-  it('reads a verdict whose evidence and revision quote the source', () => {
+  it('reads a verdict whose evidence and reviewer note quote the source', () => {
     const raw = `===RESULT===
 INDEX: 0
 VERDICT: needs-context
 CONFIDENCE: high
+BASIS: primary
 EVIDENCE: The regulation says the deployer "shall inform workers' representatives", but the article presents this as applying to every deployer rather than to employers only.
 SOURCE: https://eur-lex.europa.eu/eli/reg/2024/1689/oj
-REVISION: Under Article 26(7), deployers who are employers "shall inform workers' representatives and the affected workers" before putting the system into service.`
+ISSUE: The tool thinks the duty in "shall inform workers' representatives" applies to employers only.`
 
     const [row] = parseVerificationResults(raw)
     expect(row.index).toBe(0)
     expect(row.verdict).toBe('needs-context')
     expect(row.confidence).toBe('high')
+    expect(row.basis).toBe('primary')
     expect(row.evidence).toContain('"shall inform workers\' representatives"')
-    expect(row.suggestedRevision).toContain('"shall inform workers\' representatives')
+    expect(row.issue).toContain('"shall inform workers\' representatives"')
     expect(row.sourceUrls).toEqual(['https://eur-lex.europa.eu/eli/reg/2024/1689/oj'])
+  })
+
+  it('never reads a REVISION line into anything, and does not fold it into the field above', () => {
+    // 6 December 2026: the tool no longer proposes article wording. A model
+    // that writes a REVISION line anyway must not have it stored, and must not
+    // have it glued onto its EVIDENCE as a continuation line.
+    const raw = `===RESULT===
+INDEX: 0
+VERDICT: needs-context
+CONFIDENCE: medium
+BASIS: secondary
+EVIDENCE: Coverage says the ontology item is still in preview.
+REVISION: Microsoft announced Fabric IQ as generally available, though the ontology was not.
+ISSUE: The tool thinks the preview status should be mentioned.`
+
+    const [row] = parseVerificationResults(raw)
+    expect(row.evidence).toBe('Coverage says the ontology item is still in preview.')
+    expect(row.issue).toBe('The tool thinks the preview status should be mentioned.')
+    expect(JSON.stringify(row)).not.toContain('generally available, though')
+  })
+
+  it('records a missing BASIS line as empty, so the cap treats it as no primary source', () => {
+    const raw = `===RESULT===
+INDEX: 0
+VERDICT: inaccurate
+CONFIDENCE: high
+EVIDENCE: The abstract says 72%.`
+    expect(parseVerificationResults(raw)[0].basis).toBe('')
   })
 
   it('collects repeated SOURCE and CITATION lines', () => {
@@ -115,14 +145,14 @@ CITATION: CRA guidance | https://ec.europa.eu/cra`
     ])
   })
 
-  it('omits the revision when the line is absent', () => {
+  it('omits the reviewer note when the line is absent', () => {
     const raw = `===RESULT===
 INDEX: 1
 VERDICT: accurate
 CONFIDENCE: high
 EVIDENCE: Confirmed.`
 
-    expect(parseVerificationResults(raw)[0].suggestedRevision).toBeUndefined()
+    expect(parseVerificationResults(raw)[0].issue).toBeUndefined()
   })
 
   it('skips a block with no usable index rather than mapping it to claim 0', () => {
@@ -149,5 +179,55 @@ EVIDENCE: Confirmed.`
     const rows = parseVerificationResults(raw)
     expect(rows.find((r) => r.index === 2)?.verdict).toBe('inaccurate')
     expect(rows.find((r) => r.index === 0)?.verdict).toBe('accurate')
+  })
+})
+
+/**
+ * 6 December 2026: on one Briefing the tool called exact figures wrong because
+ * a paper's abstract rounded them, and dated a Microsoft release from
+ * third-party sites and a LinkedIn post. An adverse verdict now needs a primary
+ * source, in code, whatever the model writes.
+ */
+describe('capVerdictToBasis', () => {
+  it('lets an adverse verdict stand on a primary source', () => {
+    expect(capVerdictToBasis('inaccurate', 'high', 'primary')).toEqual({
+      verdict: 'inaccurate',
+      confidence: 'high',
+      sourceBasis: 'primary',
+    })
+    expect(capVerdictToBasis('outdated', 'medium', 'primary').verdict).toBe('outdated')
+  })
+
+  it.each(['secondary', 'abstract-only', 'none', '', 'Primary-ish', 'unknown'])(
+    'holds back "inaccurate" and "outdated" when the basis is %j',
+    (basis) => {
+      for (const verdict of ['inaccurate', 'outdated'] as const) {
+        const capped = capVerdictToBasis(verdict, 'high', basis)
+        expect(capped.verdict).toBe('unverifiable')
+        expect(capped.confidence).toBe('low')
+        expect(capped.heldBackFrom).toBe(verdict)
+      }
+    },
+  )
+
+  it('records an unreadable basis as unrecorded rather than guessing', () => {
+    expect(capVerdictToBasis('needs-context', 'medium', '').sourceBasis).toBe('unrecorded')
+    expect(capVerdictToBasis('needs-context', 'medium', 'abstract-only').sourceBasis).toBe('abstract-only')
+  })
+
+  it('leaves needs-context and unverifiable alone (they do not say the article is wrong)', () => {
+    expect(capVerdictToBasis('needs-context', 'medium', 'secondary')).toEqual({
+      verdict: 'needs-context',
+      confidence: 'medium',
+      sourceBasis: 'secondary',
+    })
+    expect(capVerdictToBasis('unverifiable', 'low', 'none').heldBackFrom).toBeUndefined()
+  })
+
+  it('does not let the tool "confirm" a claim with no source at all', () => {
+    const capped = capVerdictToBasis('accurate', 'high', 'none')
+    expect(capped.verdict).toBe('unverifiable')
+    expect(capped.heldBackFrom).toBe('accurate')
+    expect(capVerdictToBasis('accurate', 'high', 'secondary').verdict).toBe('accurate')
   })
 })

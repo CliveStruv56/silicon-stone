@@ -7,8 +7,10 @@ type FactCheckState = { status?: string }
 
 /**
  * "Run fact-check" document action for articles. POSTs to /api/fact-check,
- * which verifies every checkable claim against fresh web searches and patches
- * the report onto the document's factCheck field. The route authenticates via
+ * which asks a model for an automated second opinion on each checkable claim
+ * and patches the report onto the document's factCheck field. The report is
+ * flags for the fact-checker to rule on, not fixes (6 December 2026); the
+ * wording here says so. The route authenticates via
  * the admin session cookie (same origin); when that has lapsed it is renewed
  * from the editor's Sanity login rather than sending them to /login — see
  * ../lib/studio-session. Advisory only — nothing here blocks publishing.
@@ -24,7 +26,7 @@ export const FactCheckAction: DocumentActionComponent = (props) => {
     disabled: !doc || running,
     title: running
       ? 'A fact-check is already in progress for this article'
-      : 'Verify every checkable claim against fresh web searches of primary sources',
+      : 'Get an automated second opinion on each checkable claim: flags for the fact-checker to rule on, not fixes',
     onHandle: async () => {
       try {
         // A 401 here means the admin session lapsed while Studio stayed signed
@@ -54,8 +56,9 @@ export const FactCheckAction: DocumentActionComponent = (props) => {
         } else {
           toast.push({
             status: 'success',
-            title: 'Fact-check started',
-            description: 'The report appears in the Fact Check panel within a few minutes.',
+            title: 'Studio check started',
+            description:
+              'Its flags appear in the Fact Check tab within a few minutes. They are an automated second opinion: send them to the fact-checker, and do not change the article on the tool’s word.',
           })
         }
       } catch {
