@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { buildWorkingMap, DEFAULT_PACK, EMPTY_ANSWERS, offeredJobs, offeredQuestions, type MapPack } from './engine'
 import { EXAMPLES } from './content/examples'
 import { CORE_THINGS } from './content/core'
+import { NEED_PHRASES } from './content/jobs'
 import { MAP_PACK_VERSION } from './content/version'
 import type { Answers, JobStatus, SectorId, SupplierAnswer, SwitchAnswer, Thing, WhereId } from './types'
 
@@ -123,7 +124,7 @@ describe('the rules', () => {
 
   it('the UK or EU phrase needs people records and a UK or EU answer', () => {
     const jobs = { 'read-documents': 'doing_now' } as Record<string, JobStatus>
-    const phrase = 'Must be able to keep your information in the UK or EU.'
+    const phrase = NEED_PHRASES.uk_eu
     expect(buildWorkingMap({ ...base, where: ['us'], jobs }).jobs[0].needs).not.toContain(phrase)
     expect(buildWorkingMap({ ...base, where: ['eu'], jobs }).jobs[0].needs).toContain(phrase)
     expect(buildWorkingMap({ ...base, where: ['uk'], jobs: { draft: 'doing_now' } }).jobs[0].needs).not.toContain(phrase)
@@ -142,7 +143,7 @@ describe('the rules', () => {
     expect(all.firstMoves[0].text).toContain('choosing between people')
     const f4 = buildWorkingMap({ ...base, jobs: { 'act-in-systems': 'doing_now' } })
     expect(f4.firstMoves.map((m) => m.rule)).toEqual(['F4', 'F6'])
-    expect(f4.firstMoves[0].text).toBe('Write down what taking actions in our systems is allowed to do.')
+    expect(f4.firstMoves[0].text).toBe('For making changes in your systems, write down exactly what the AI may change, and what it may not.')
   })
 
   it('test questions: only those offered, at most five', () => {

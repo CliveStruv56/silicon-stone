@@ -6,7 +6,7 @@
  * Free text (the visitor's own question, the pencil columns, keeper names) is
  * escaped, so it can never turn into a heading, link or table break.
  */
-import { CHECKER_HREF, CHECKER_LINK_TEXT, GROUPS, RESULT_COPY, STAND_NOTE, SWAP_TEST } from './content/result-copy'
+import { CHECKER_HREF, CHECKER_LINK_TEXT, GROUPS, RESULT_COPY, RULE_EXPLANATIONS, STAND_NOTE, SWAP_TEST } from './content/result-copy'
 import { Q_JOBS } from './content/questions'
 import { NEED_NONE } from './content/jobs'
 import { TOOL_PATH } from './content/page-copy'
@@ -34,7 +34,7 @@ const BLANK = '\\_\\_\\_\\_\\_\\_\\_\\_'
 export function workingMapMarkdown(
   result: WorkingMapResult,
   pencil: PencilNotes,
-  options: { date: string; siteUrl: string },
+  options: { date: string; siteUrl: string; swapTicks?: boolean[] },
 ): string {
   const c = RESULT_COPY
   const out: string[] = []
@@ -125,7 +125,7 @@ export function workingMapMarkdown(
 
   // Swap test, stand, first moves.
   out.push(`## ${c.swapTitle}`, '', c.mdSwapUnticked, '')
-  for (const check of SWAP_TEST) out.push(`- [ ] ${check}`)
+  SWAP_TEST.forEach((check, i) => out.push(`- [${options.swapTicks?.[i] ? 'x' : ' '}] ${check}`))
   out.push('')
   if (result.stand) {
     out.push(`## ${c.standTitle}`, '', result.stand, '', `_${STAND_NOTE}_`, '')
@@ -138,7 +138,10 @@ export function workingMapMarkdown(
   out.push(`## ${c.notTitle}`, '')
   for (const line of c.notLines) out.push(`- ${line}`)
   out.push('')
-  out.push(`## ${c.rulesTitle}`, '', c.rulesIntro, '', `${c.rulesFired} ${result.rulesFired.join(', ')}`, '')
+  // Rule ids (S1, J2 ...) are internal: the visitor reads only what each rule did.
+  out.push(`## ${c.rulesTitle}`, '', c.rulesIntro, '', c.rulesFired, '')
+  for (const id of result.rulesFired) out.push(`- ${RULE_EXPLANATIONS[id]}`)
+  out.push('')
   out.push('---', '', `${c.versionLabel}: ${result.version}. ${fill(c.mdMadeWith, { url: toolUrl })}`, '')
   return out.join('\n')
 }

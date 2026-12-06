@@ -31,7 +31,7 @@ export const EXAMPLES: { id: string; title: string; summary: string; answers: An
   {
     id: 'accountancy',
     title: 'An accountancy practice',
-    summary: 'Professional services, 50 to 249 people, UK only, suppliers easy to replace.',
+    summary: 'Professional services, 50 to 249 people, UK only, suppliers that are quick to replace.',
     answers: {
       sector: 'professional_services',
       size: '50_249',

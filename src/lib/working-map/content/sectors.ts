@@ -38,7 +38,7 @@ export const SECTOR_PACKS: SectorPack[] = [
         id: 'certificate',
         name: 'Certificate',
         plural: 'certificates',
-        meaning: 'A document that shows a product or process meets a standard.',
+        meaning: 'A document saying a product, process or management system met a standard when it was checked.',
         details: ['what it covers', 'who issued it', 'date it runs out'],
         group: 'must_do',
         priority: 2,
@@ -59,7 +59,7 @@ export const SECTOR_PACKS: SectorPack[] = [
       { id: 'product-built-from-parts', things: ['product', 'part'], sentence: 'A product is built from parts.' },
       { id: 'part-from-supplier', things: ['part', 'supplier'], sentence: 'A part comes from a supplier.' },
       { id: 'batch-on-line', things: ['batch', 'production_line'], sentence: 'A batch is made on a production line.' },
-      // added in build: lets "Which orders used a given batch?" be answered
+      // added in build: lets "Which orders used a particular batch?" be answered
       { id: 'order-from-batch', things: ['order', 'batch'], sentence: 'An order is filled from one or more batches.' },
       // added in build: lets "Which certificates run out this year?" say what they cover
       { id: 'certificate-covers-product', things: ['certificate', 'product'], sentence: 'A certificate covers a product or a process.' },
@@ -79,7 +79,7 @@ export const SECTOR_PACKS: SectorPack[] = [
       },
       {
         id: 'mt-batch-orders',
-        text: 'Which orders used a given batch?',
+        text: 'Which orders used a particular batch?',
         crosses: ['order', 'batch'],
       },
       {
@@ -128,15 +128,15 @@ export const SECTOR_PACKS: SectorPack[] = [
       { id: 'project-produces-deliverables', things: ['client_project', 'deliverable'], sentence: 'A client project produces deliverables.' },
       { id: 'person-has-skills', things: ['person', 'skill'], sentence: 'A person has skills.' },
       // added in build: the next four let the sector's test questions be answered
-      { id: 'project-for-customer', things: ['client_project', 'customer'], sentence: 'A client project is for a customer.' },
-      { id: 'project-under-contract', things: ['client_project', 'contract'], sentence: 'A client project is covered by a contract.' },
+      { id: 'project-for-customer', things: ['client_project', 'customer'], sentence: 'A client project is for one of your customers.' },
+      { id: 'project-under-contract', things: ['client_project', 'contract'], sentence: 'A client project is usually covered by a contract.' },
       { id: 'person-works-on-project', things: ['person', 'client_project'], sentence: 'A person works on client projects.' },
       { id: 'project-needs-skills', things: ['client_project', 'skill'], sentence: 'A client project needs skills.' },
     ],
     questions: [
       {
         id: 'ps-one-person-skill',
-        text: "Which projects depend on one person's skill?",
+        text: 'Which projects depend on one person’s skill?',
         crosses: ['client_project', 'person', 'skill'],
       },
       {
@@ -204,7 +204,7 @@ export const SECTOR_PACKS: SectorPack[] = [
         id: 'qualification',
         name: 'Qualification',
         plural: 'qualifications',
-        meaning: 'Proof that a person is allowed to do a kind of work.',
+        meaning: 'Proof that a person is trained, approved or allowed to do a kind of work.',
         details: ['what it covers', 'who holds it', 'date it runs out'],
         group: 'must_do',
         priority: 2,
@@ -252,7 +252,7 @@ export const SECTOR_PACKS: SectorPack[] = [
         id: 'fs-plan-visits',
         label: 'Plan who goes where, and when',
         shortLabel: 'planning who goes where',
-        example: "a suggested schedule for tomorrow's visits",
+        example: 'a suggested schedule for tomorrow’s visits',
         kind: 'suggest',
         needsThings: ['visit', 'person', 'site', 'qualification'],
         flags: {},
@@ -270,7 +270,7 @@ export const SECTOR_PACKS: SectorPack[] = [
       },
       {
         id: 'fs-write-up-visit',
-        label: "Write up the visit from an engineer's notes and photos",
+        label: 'Write up the visit from an engineer’s notes and photos',
         shortLabel: 'writing up visits',
         example: 'a draft service report',
         kind: 'draft',

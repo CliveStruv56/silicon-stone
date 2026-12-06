@@ -29,7 +29,17 @@ const PLAIN_EXTRAS = [
   'knowledge graph', 'semantic layer', 'object type', 'use case', 'workflow', 'competency question', 'routing table',
   'data owner', 'steward', 'portability', 'model-agnostic', 'agnostic', 'lock-in', 'foundation model', 'attribute',
   'relationship', 'agentic',
+  // House banned word (brand-voice check, 6 December 2026). "easily" waits for Clive's ruling, so only "easy" is held here.
+  'easy',
+  // Not plain on the main path: the download is "a text file" (brand-voice check, 6 December 2026).
+  'Markdown',
 ]
+/**
+ * Clive, 6 December 2026: no Ossie export, no gist mapping, and the tool must
+ * not say a map can be loaded into any AI or ontology product. None of these
+ * may appear in anything a visitor reads.
+ */
+const NOT_MENTIONED = ['Ossie', 'gist', 'Auto Ontology', 'Ontology Playground', 'Fabric']
 /** AI products, models and vendors. Word-bounded, case-insensitive. */
 export const AI_NAMES = [
   'OpenAI', 'ChatGPT', 'GPT', 'Claude', 'Anthropic', 'Gemini', 'Bard', 'Google', 'DeepMind', 'Copilot', 'Microsoft',
@@ -40,7 +50,9 @@ export const AI_NAMES = [
 
 const wordRe = (w: string) => new RegExp(`(^|[^A-Za-z])${w.replace(/[-]/g, '[- ]')}(s|es)?(?=$|[^A-Za-z])`, 'i')
 const BANNED_RES = [...BANNED, ...PLAIN_EXTRAS].map((w) => [w, wordRe(w)] as const)
-const NAME_RES = AI_NAMES.map((w) => [w, wordRe(w)] as const)
+const NAME_RES = [...AI_NAMES, ...NOT_MENTIONED].map((w) => [w, wordRe(w)] as const)
+/** Internal rule ids (S1, J2, F6 ...) must never reach a visitor. */
+const RULE_ID_RE = /(^|[^A-Za-z0-9])[SJF][1-9](?![0-9])/
 
 function collectStrings(value: unknown, path: string, out: [string, string][]) {
   if (typeof value === 'string') out.push([path, value])
@@ -145,6 +157,16 @@ describe('plain words on the main path', () => {
     expect(hits).toEqual([])
   })
 
+  it('shows no internal rule id (S1, J2 ...) in any Markdown export', () => {
+    const hits = markdownOutputs.flatMap((md) => md.replace(/https?:\/\/\S+/g, '').split('\n').filter((l) => RULE_ID_RE.test(l)))
+    expect(hits).toEqual([])
+  })
+
+  it('uses curly quotes and apostrophes, never straight ones, in any content string', () => {
+    const hits = contentStrings.filter(([path, s]) => !isIdentifier(path, s) && /['"]/.test(s)).map(([p, s]) => `${p}: ${s}`)
+    expect(hits).toEqual([])
+  })
+
   it('uses the tool\'s name, never the old ones', () => {
     const hits = contentStrings.filter(([, s]) => /\bBusiness Map\b|\bthe Mapper\b/i.test(s)).map(([p]) => p)
     expect(hits).toEqual([])
@@ -173,6 +195,11 @@ describe('plain words on the main path', () => {
     expect(BANNED_RES.some(([, re]) => re.test('A paragraph about photographs.'))).toBe(false)
     expect(NAME_RES.some(([, re]) => re.test('Works best with ChatGPT.'))).toBe(true)
     expect(NAME_RES.some(([, re]) => re.test('Metadata is not a vendor.'))).toBe(false)
+    expect(NAME_RES.some(([, re]) => re.test('Load it into Auto Ontology.'))).toBe(true)
+    expect(BANNED_RES.some(([, re]) => re.test('It is easy to use.'))).toBe(true)
+    expect(BANNED_RES.some(([, re]) => re.test('Download as Markdown'))).toBe(true)
+    expect(RULE_ID_RE.test('Rules that applied: S1, J2')).toBe(true)
+    expect(RULE_ID_RE.test('Supplier, Job 1 of 3, A4 paper')).toBe(false)
     const long = Array.from({ length: 26 }, () => 'word').join(' ') + '.'
     expect(sentences(long)[0].split(/\s+/).length).toBe(26)
   })

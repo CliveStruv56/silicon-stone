@@ -3,8 +3,9 @@
 /**
  * The result page, in the order of the build specification v0.2, section 7.
  * Every visible word comes from `@/lib/working-map/content`; this file holds
- * layout only. What the visitor types into the pencil columns and keeper lines
- * stays in React state in this tab: it is never stored, sent or read by a rule.
+ * layout only. What the visitor types into the pencil columns and keeper lines,
+ * and the swap-test ticks, are held by the parent and kept in this browser
+ * only (`saved-answers.ts`). They are never sent anywhere or read by a rule.
  */
 import Link from 'next/link'
 import { ArrowRight, Download, Printer } from 'lucide-react'
@@ -80,6 +81,9 @@ export function WorkingMapResultView({
   result,
   pencil,
   setPencil,
+  swapTicks,
+  onToggleTick,
+  isExample,
   onPrint,
   onDownload,
   onEdit,
@@ -88,6 +92,10 @@ export function WorkingMapResultView({
   result: Result
   pencil: PencilNotes
   setPencil: (p: PencilNotes) => void
+  swapTicks: boolean[]
+  onToggleTick: (index: number) => void
+  /** An unchanged worked example: its restart button closes it rather than clearing anything. */
+  isExample: boolean
   onPrint: () => void
   onDownload: () => void
   onEdit: () => void
@@ -122,7 +130,7 @@ export function WorkingMapResultView({
             {C.editAnswers}
           </Button>
           <Button type="button" variant="ghost" onClick={onRestart}>
-            {C.startAgain}
+            {isExample ? C.closeExample : C.startAgain}
           </Button>
         </div>
       </header>
@@ -317,10 +325,10 @@ export function WorkingMapResultView({
         <SectionTitle>{C.swapTitle}</SectionTitle>
         <p className="mb-3 text-sm text-text-muted">{C.swapIntro}</p>
         <ul className="space-y-2">
-          {SWAP_TEST.map((check) => (
+          {SWAP_TEST.map((check, i) => (
             <li key={check}>
               <label className="flex items-start gap-3 text-sm text-text-primary">
-                <input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-[var(--stone-teal)]" />
+                <input type="checkbox" checked={swapTicks[i] ?? false} onChange={() => onToggleTick(i)} className="mt-1 h-4 w-4 shrink-0 accent-[var(--stone-teal)]" />
                 <span>{check}</span>
               </label>
             </li>
@@ -393,11 +401,9 @@ export function WorkingMapResultView({
           <summary className="cursor-pointer font-semibold text-text-primary">{C.rulesTitle}</summary>
           <p className="mt-2 text-sm text-text-muted">{C.rulesIntro}</p>
           <p className="mt-2 text-sm text-text-primary">{C.rulesFired}</p>
-          <ul className="mt-1 space-y-0.5 text-sm text-text-primary">
+          <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm text-text-primary">
             {result.rulesFired.map((id) => (
-              <li key={id}>
-                <span className="font-mono text-xs text-text-muted">{id}</span> {RULE_EXPLANATIONS[id]}
-              </li>
+              <li key={id}>{RULE_EXPLANATIONS[id]}</li>
             ))}
           </ul>
           <p className="mt-2 font-mono text-xs text-text-muted">

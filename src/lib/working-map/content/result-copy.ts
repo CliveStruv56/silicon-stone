@@ -10,21 +10,22 @@ export const GROUPS: { id: GroupId; title: string }[] = [
 
 /**
  * Job notes (rules J2 to J5). They say "may" and "check": the tool never
- * states that a law applies. J2 to J4 point to the Compliance Checker.
- * The wording of J2 to J4 is UNVERIFIED against the AI Act text and must be
- * fact-checked before release.
+ * states that a law applies. J2 to J4 end with a link to the Compliance
+ * Checker, whose text (CHECKER_LINK_TEXT) carries the action. J2 to J4 were
+ * fact-checked against the consolidated AI Act on 6 December 2026
+ * (fc-2026-12-06-ss-working-map-starter-content); re-check any change.
  */
 export const JOB_NOTES: Record<NoteRuleId, { text: string; linksToChecker: boolean }> = {
   J2: {
-    text: "The EU's AI Act may treat this job as high-risk. Check this job.",
+    text: 'The EU’s AI Act may treat this job as high-risk.',
     linksToChecker: true,
   },
   J3: {
-    text: 'People may need to be told they are dealing with AI. Check this job.',
+    text: 'People may need to be told they are dealing with AI.',
     linksToChecker: true,
   },
   J4: {
-    text: 'When AI is part of what you sell, more of the duties may fall on you. Check this job.',
+    text: 'When AI is part of what you sell, more of the duties may fall on you.',
     linksToChecker: true,
   },
   J5: {
@@ -33,7 +34,7 @@ export const JOB_NOTES: Record<NoteRuleId, { text: string; linksToChecker: boole
   },
 }
 
-export const CHECKER_LINK_TEXT = 'Open the Compliance Checker'
+export const CHECKER_LINK_TEXT = 'Check it in the Compliance Checker'
 export const CHECKER_HREF = '/tools/compliance-checker'
 
 /**
@@ -42,19 +43,19 @@ export const CHECKER_HREF = '/tools/compliance-checker'
  */
 export const FIRST_MOVES: Record<MoveRuleId, { text: string; reason: string }> = {
   F1: {
-    text: 'Name the person who makes the final decision on {job}, and check whether the EU AI Act reaches it.',
+    text: 'Name the person who makes the final decision on {job}, and check whether the EU AI Act applies to it.',
     reason: 'A decision about a person needs a named person behind it.',
   },
   F2: {
     text: 'Run the swap test on your most important AI job.',
-    reason: 'It is the quickest way to see how tied you are to one supplier.',
+    reason: 'It is a quick way to see how tied you are to one supplier.',
   },
   F3: {
     text: 'List the suppliers you could not replace, and what each one supplies.',
     reason: 'You cannot plan for a gap you have not written down.',
   },
   F4: {
-    text: 'Write down what {job} is allowed to do.',
+    text: 'For {job}, write down exactly what the AI may change, and what it may not.',
     reason: 'An AI job that can change your records needs clear limits.',
   },
   F5: {
@@ -62,18 +63,18 @@ export const FIRST_MOVES: Record<MoveRuleId, { text: string; reason: string }> =
     reason: 'Their answers show which things and links your map is missing.',
   },
   F6: {
-    text: "Pick one keeper for the word 'customer'. Ask three colleagues what it means and write down the differences.",
+    text: 'Pick one keeper for the word “customer”. Ask three colleagues what it means and write down the differences.',
     reason: 'If three people give three answers, your map has found its first fix.',
   },
 }
 
 /** Where you appear to stand, set by Q9 alone. */
 export const STAND: Record<SwitchAnswer, string> = {
-  yes_easily: 'You appear able to change supplier without starting again. The map and AI Work Sheet keep it that way as you add jobs.',
-  some_effort: 'You could move, at a cost. Writing each job down by what it needs is what brings that cost down.',
-  rely_on_it: 'Your AI is, for now, whatever one supplier decides. Start with the swap test on your most important job.',
+  yes_easily: 'You appear able to change supplier without starting again. Writing each job down by what it needs helps keep it that way as you add jobs.',
+  some_effort: 'You could switch, at a cost. Writing each job down by what it needs should bring that cost down.',
+  rely_on_it: 'For now, one supplier decides what your AI can do and what it costs. Start with the swap test on your most important job.',
   little_ai: 'You are starting clean. Write the map and the jobs first, and choose tools second.',
-  not_sure: 'Not knowing is common. The swap test above is the quickest way to find out.',
+  not_sure: 'Not knowing is common. The swap test above is a quick way to find out.',
 }
 export const STAND_NOTE = 'This is drawn from your answer to one question, so treat it as a first reading.'
 
@@ -94,9 +95,9 @@ export const SWITCH_SUGGESTIONS = [
 
 /** Links into the other tools (spec section 9), shown by the rules in the engine. */
 export const GO_FURTHER: Record<GoFurtherLink['id'], { text: string; href: string }> = {
-  'compliance-checker': { text: 'Check an AI job against the EU AI Act', href: '/tools/compliance-checker' },
+  'compliance-checker': { text: 'See where an AI job may sit under the EU AI Act', href: '/tools/compliance-checker' },
   'supply-chain-mapper': { text: 'See where chip and mineral supplies are concentrated', href: '/tools/supply-chain-mapper' },
-  'scenario-modeler': { text: 'See what a shock could do to a sector like yours', href: '/tools/scenario-modeler' },
+  'scenario-modeler': { text: 'See what a geopolitical shock could do to a sector like yours', href: '/tools/scenario-modeler' },
   'policy-stress-test': { text: 'See where EU and US rules pull apart', href: '/tools/policy-stress-test' },
 }
 
@@ -116,7 +117,7 @@ export const RESULT_COPY = {
   keeperLabel: 'Keeper',
   keeperPlaceholder: 'Write a name',
   linksLabel: 'Links',
-  coreOnly: 'You chose Something else, so this map uses the ten core things only.',
+  coreOnly: 'You chose Something else, so no sector things were added to the ten core things.',
   trimmed: 'To keep the map to {max} things, these were left out: {things}.',
   questionsTitle: 'Your test questions',
   questionsNone: 'You did not choose any test questions. You can go back and pick some.',
@@ -126,14 +127,14 @@ export const RESULT_COPY = {
   sheetTitle: 'Your AI Work Sheet',
   sheetIntro: 'One row for each AI job you marked. The tool fills in what each job needs and the check a person makes.',
   sheetNone: 'You did not mark any AI jobs, so the sheet is empty. You can go back and mark some.',
-  pencilLine: 'Write these in pencil. The job and what it needs should outlast whichever AI tool you use.',
-  pencilPrivacy: 'What you type here stays in this browser tab. It is not sent anywhere or saved, and no rule reads it.',
+  pencilLine: 'Write the tool and switch columns in pencil. The job and what it needs should outlast whichever AI tool you use.',
+  pencilPrivacy: 'What you type here is kept in this browser only, with your answers. It is not sent to us, and no rule reads it.',
   colJob: 'Job',
   colStatus: 'Doing now, or would like',
   colWorksOn: 'Works on these things',
   colNeeds: 'What it needs',
   colCheck: 'The check a person makes',
-  colTool: 'AI tool or model used today',
+  colTool: 'AI tool you use today',
   colSwitchIf: 'We would switch if…',
   colKeeper: 'Keeper',
   toolPlaceholder: 'Write in what you use',
@@ -144,7 +145,7 @@ export const RESULT_COPY = {
   movesTitle: 'Three things to do next',
   movesTitleFew: 'Things to do next',
   whyLabel: 'Why:',
-  keepersTitle: 'Who keeps this true?',
+  keepersTitle: 'Who looks after each thing?',
   keepersBody: 'Each thing needs one person who decides what it means and keeps it right. Write a name beside each.',
   notTitle: 'What this is not',
   notLines: [
@@ -153,9 +154,9 @@ export const RESULT_COPY = {
     'It is not legal advice.',
   ],
   takeTitle: 'Take it with you',
-  takeIntro: 'Print it or save it as a PDF from your browser, or download it as a Markdown file you can open in any text editor.',
+  takeIntro: 'Print it or save it as a PDF from your browser, or download it as a plain text file.',
   printButton: 'Print or save as PDF',
-  downloadButton: 'Download as Markdown',
+  downloadButton: 'Download as a text file',
   rulesTitle: 'How this result was made',
   rulesIntro: 'The map comes from a fixed set of written rules, not from AI. The same answers always give the same map.',
   rulesFired: 'Rules that applied to your answers:',
@@ -168,7 +169,9 @@ export const RESULT_COPY = {
   mdColMeaning: 'Meaning',
   mdNotesLabel: 'Notes',
   mdSwapUnticked: 'Tick each check you can answer yes to.',
-  startAgain: 'Start again',
+  startAgain: 'Clear my answers and start again',
+  /** On a worked example, which is never saved: closing it leaves the visitor's own kept answers alone. */
+  closeExample: 'Close this example',
   editAnswers: 'Change my answers',
 }
 
@@ -183,10 +186,10 @@ export const RULE_EXPLANATIONS: Record<string, string> = {
   J3: 'Added a note to jobs that talk to customers, because you work in the EU.',
   J4: 'Added a note to jobs that run inside something you sell.',
   J5: 'Added a note to jobs that change your records.',
-  F1: 'First move about a decision on people.',
-  F2: 'First move about the swap test, from your AI supplier answer.',
-  F3: 'First move about suppliers you could not replace.',
-  F4: 'First move about what an AI job may change.',
-  F5: 'First move about your first test question.',
-  F6: 'First move about the word customer.',
+  F1: 'A first move about decisions on people.',
+  F2: 'A first move about the swap test, from your AI supplier answer.',
+  F3: 'A first move about suppliers you could not replace.',
+  F4: 'A first move about what an AI job may change.',
+  F5: 'A first move about your first test question.',
+  F6: 'A first move about the word customer.',
 }

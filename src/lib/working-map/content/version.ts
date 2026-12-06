@@ -7,7 +7,7 @@
  * is added and the new fingerprint is recorded. Content and version move
  * together, or a fact-checked result can no longer be traced to its text.
  */
-export const MAP_PACK_DATE = '2026-12-06'
+export const MAP_PACK_DATE = '2026-12-06b'
 export const MAP_PACK_VERSION = `Map pack ${MAP_PACK_DATE}`
 
 export const MAP_PACK_CHANGELOG: { version: string; note: string }[] = [
@@ -15,7 +15,11 @@ export const MAP_PACK_CHANGELOG: { version: string; note: string }[] = [
     version: '2026-12-06',
     note: 'First pack. Core things, Making things, Professional services and Field service packs, ten common AI jobs and three field service jobs. First drafts from the build specification v0.2, not yet fact-checked.',
   },
+  {
+    version: '2026-12-06b',
+    note: 'Round two: the publication fact-check fixes (fc-2026-12-06-ss-working-map-starter-content: no page or time claims, data protection and AI disclosure needs, Contract, Certificate, Qualification, client project links) and the brand-voice fixes; answers kept in this browser; the Advisory Briefing as the paid route; rule ids no longer shown.',
+  },
 ]
 
 /** sha256 of the pack content (see pack-version.test.ts). Update only together with MAP_PACK_DATE. */
-export const MAP_PACK_FINGERPRINT = '70c4cec523e78fbd711a989a9cb0118e098c97d8e85c8ed5ecf2b9125e43021e'
+export const MAP_PACK_FINGERPRINT = '32a359bd71e3c4461fd48ad74993cea6462b46f2cc576fdade139a84e9a220d8'

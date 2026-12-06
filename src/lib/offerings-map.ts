@@ -29,6 +29,7 @@ import {
   type Offering,
 } from './offering'
 import { TOOL_JOURNEYS } from './tool-journeys'
+import { LISTING as WORKING_MAP_LISTING, TOOL_PATH as WORKING_MAP_PATH } from './working-map/content/page-copy'
 
 export const HOW_IT_FITS_TOGETHER_PATH = '/how-it-fits-together'
 
@@ -74,14 +75,21 @@ const TOOL_NOTES: Record<keyof typeof TOOL_JOURNEYS, string> = {
   'supply-chain-mapper': 'where your dependencies concentrate',
   'scenario-modeler': 'what a geopolitical shock does to you',
   'policy-stress-test': 'where EU and US rules pull apart',
+  'working-map-starter': WORKING_MAP_LISTING.mapNote,
 }
 
-/** A tool's display name: from the module that names it as `fromTool`, else the Checker. */
+/** Tools that lead to the Briefing rather than a module, so no module names them. */
+const NAMED_TOOLS: Record<string, string> = {
+  '/tools/compliance-checker': 'Compliance Checker',
+  [WORKING_MAP_PATH]: WORKING_MAP_LISTING.name,
+}
+
+/** A tool's display name: from the module that names it as `fromTool`, else from NAMED_TOOLS. */
 function toolName(slug: string): string {
   const href = `/tools/${slug}`
   const named = MODULES.find((m) => m.fromTool?.href === href)?.fromTool?.name
   if (named) return named
-  if (slug === 'compliance-checker') return 'Compliance Checker'
+  if (NAMED_TOOLS[href]) return NAMED_TOOLS[href]
   throw new Error(`offerings-map: no display name for tool "${slug}"`)
 }
 

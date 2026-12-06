@@ -1,4 +1,5 @@
 import { SCENARIOS } from '@/lib/scenario-data'
+import { META as WORKING_MAP_META } from '@/lib/working-map/content/page-copy'
 
 /**
  * The hand-built public pages that site search must be able to find.
@@ -99,8 +100,8 @@ export const SITE_PAGES: readonly SitePage[] = [
     path: '/tools/working-map-starter',
     title: 'Working Map Starter',
     kind: 'tool',
-    description:
-      'Nine plain questions, about five minutes. Leave with a one-page Working Map of how your business fits together and an AI Work Sheet that works with any AI tool.',
+    // The tool's meta description, read from its content pack so the two cannot drift.
+    description: WORKING_MAP_META.description,
     keywords: ['working map', 'map', 'ai jobs', 'ai work sheet', 'swap test', 'keeper', 'starter', 'how my business fits together'],
   },
   {

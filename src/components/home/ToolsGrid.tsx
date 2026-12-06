@@ -90,6 +90,7 @@ const tools: ToolCard[] = [
     name: WORKING_MAP_LISTING.name,
     description: WORKING_MAP_LISTING.description,
     href: WORKING_MAP_PATH,
+    journey: TOOL_JOURNEYS['working-map-starter'],
     icon: <MapIcon className="w-6 h-6" strokeWidth={1.5} aria-hidden="true" />,
     color: 'text-silicon-amber-strong',
   },
