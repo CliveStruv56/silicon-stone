@@ -96,6 +96,14 @@ export const SITE_PAGES: readonly SitePage[] = [
     keywords: ['supply chain', 'supplier', 'suppliers', 'chokepoints', 'semiconductors', 'chips', 'critical minerals', 'map'],
   },
   {
+    path: '/tools/working-map-starter',
+    title: 'Working Map Starter',
+    kind: 'tool',
+    description:
+      'Nine plain questions, about five minutes. Leave with a one-page Working Map of how your business fits together and an AI Work Sheet that works with any AI tool.',
+    keywords: ['working map', 'map', 'ai jobs', 'ai work sheet', 'swap test', 'keeper', 'starter', 'how my business fits together'],
+  },
+  {
     path: '/tools',
     title: 'Interactive Tools',
     kind: 'tool',

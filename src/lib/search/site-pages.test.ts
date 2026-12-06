@@ -10,6 +10,8 @@ const APP_DIR = 'src/app/(website)'
 const EXTRA_SOURCES: Record<string, string[]> = {
   // The page reads WAYMARKPATH_POSITIONING.metaDescription from the catalogue.
   '/waymarkpath': ['src/lib/waymarkpath.ts'],
+  // The tool keeps all its visitor-facing copy in its content files.
+  '/tools/working-map-starter': ['src/lib/working-map/content/page-copy.ts'],
 }
 
 /** Pages whose description is computed; checked against the metadata itself. */

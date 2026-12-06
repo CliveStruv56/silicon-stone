@@ -455,3 +455,47 @@ html.dark {
   }
 }
 
+
+/* Working Map Starter print sheet. Scoped with :has() so no other page's
+   printing changes. The result prints in ink on white on A4, without the
+   site header, footer or buttons, with blank lines for keepers and the two
+   "in pencil" columns. */
+@media print {
+  @page { size: A4; margin: 12mm; }
+  body:has(.wm-print-root) > *:not(main):not(:has(main)),
+  body:has(.wm-print-root) header:not(.wm-print-root header),
+  body:has(.wm-print-root) footer,
+  body:has(.wm-print-root) nav {
+    display: none !important;
+  }
+  body:has(.wm-print-root),
+  body:has(.wm-print-root) main {
+    background: #fff !important;
+  }
+  .wm-print-root,
+  .wm-print-root * {
+    color: #000 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+  .wm-print-root p, .wm-print-root li, .wm-print-root span, .wm-print-root dt, .wm-print-root dd,
+  .wm-print-root label, .wm-print-root input, .wm-print-root h3, .wm-print-root h4, .wm-print-root summary {
+    font-size: 8pt !important;
+    line-height: 1.25 !important;
+  }
+  .wm-print-root h1 { font-size: 13pt !important; line-height: 1.2 !important; }
+  .wm-print-root h2 { font-size: 10.5pt !important; margin-bottom: 3pt !important; }
+  .wm-print-root section, .wm-print-root header { margin-bottom: 7pt !important; }
+  .wm-print-root [class*="space-y-"] > * + * { margin-top: 3pt !important; }
+  .wm-print-root [class*="gap-"] { gap: 3pt !important; }
+  .wm-print-root li, .wm-print-root p { padding-top: 0; }
+  .wm-print-root .wm-card { padding: 3pt 4pt !important; }
+  .wm-print-root [class*="mt-"] { margin-top: 2pt !important; }
+  .wm-print-root [class*="mb-"] { margin-bottom: 2pt !important; }
+  .wm-print-root [class*="pt-"] { padding-top: 2pt !important; }
+  .wm-print-root [class*="py-"] { padding-top: 0 !important; padding-bottom: 0 !important; }
+  .wm-print-root .wm-chip { border: 0 !important; padding: 0 !important; }
+  .wm-print-root .wm-chip:not(:last-child)::after { content: ","; }
+  .wm-print-root .wm-links { columns: 2; column-gap: 12pt; margin-top: 3pt !important; }
+  .wm-print-root input { border-bottom: 1px solid #000 !important; padding: 0 !important; }
+}

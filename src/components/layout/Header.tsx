@@ -51,6 +51,7 @@ const primaryNavigation: NavItem[] = [
       { name: 'Supply Chain Mapper', href: '/tools/supply-chain-mapper' },
       { name: 'Scenario Modeler', href: '/tools/scenario-modeler' },
       { name: 'Policy Stress-Test', href: '/tools/policy-stress-test' },
+      { name: 'Working Map Starter', href: '/tools/working-map-starter' },
     ],
   },
   {
