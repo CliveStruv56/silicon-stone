@@ -63,11 +63,19 @@ describe('claim-check panel', () => {
     expect(html).toMatch(/write the sentence in the body yourself/i)
   })
 
-  it('does not talk about a revision when the claim has none', async () => {
+  it('does not talk about suggested wording when the claim has none', async () => {
     const html = await render({ originalText: FLAGGED.originalText, verdict: 'accurate' })
-    expect(html).toMatch(/no suggested revision for this claim/i)
+    expect(html).toMatch(/no issue with this claim/i)
+    expect(html).toMatch(/not a ruling/i)
     expect(html).not.toMatch(/cannot put it into the article/i)
     expect(html).not.toMatch(/<button/i)
+  })
+
+  it('reads as a flag for the fact-checker, not a fix (6 December 2026)', async () => {
+    const html = await render({ originalText: FLAGGED.originalText, verdict: 'needs-context' })
+    expect(html).toMatch(/flag from an automated second opinion, not a finding/i)
+    expect(html).toMatch(/fact-checker rule on it against the research pack and primary sources/i)
+    expect(html).not.toMatch(/apply|suggested revision/i)
   })
 
   it('still says whether the original passage is in the body', async () => {

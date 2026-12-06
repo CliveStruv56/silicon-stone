@@ -640,11 +640,60 @@ allowlist on that path.
 **Running it by hand:** the **"Run fact-check"** action in Studio. This is how you
 check a Pulse, a Guide, an imported piece, or anything from the Claude Code path.
 
-**What it does:** extracts checkable claims, searches the live web for primary
-sources, and verifies each claim. It writes a full report to the **Fact Check** tab:
-an overall verdict (clean / minor issues / major issues / unverifiable), a summary,
-counts, and a per-claim breakdown with evidence, source URLs and a **suggested
-revision**.
+**What it is: a second opinion, not the fact-check** (since 6 December 2026). A
+model extracts checkable claims, searches the live web, and gives its view of
+each claim from short excerpts of the search results — for a paper, usually the
+abstract, not the body. What it produces are **flags to review, not fixes to
+apply**. Every flag goes to the fact-checker, who rules on it against the
+research pack and primary sources **before anything in the article changes**.
+Do not change the article on the tool's word.
+
+> Why: on 6 December 2026, on the Working Map Briefing, its suggestions were
+> followed exactly, twice, because Studio presented them as fixes. Nine of ten
+> were then ruled wrong against primary sources: it read paper abstracts
+> (rounded figures) instead of the paper, relied on third-party sites and a
+> LinkedIn post for a Microsoft release date, misattributed a Snowflake
+> statement, and left its own notes inside the inserted text.
+
+**What it writes** to the **Fact Check** tab: a standing line saying the above, a
+**"Copy flags for the fact-checker"** button, the tool's overall view, a summary,
+counts, and per claim: the passage, the **tool's verdict**, its confidence, the
+**kind of source** the verdict rests on, its reasoning, a **reviewer note** on what
+it thinks is wrong, and the sources it relied on. Verdicts are labelled as the
+tool's opinion: *No issue found by the tool*, *Flagged: possibly inaccurate*,
+*Flagged: possibly out of date*, *Flagged: may need context*, *Flagged: the tool
+could not confirm it*. (The stored values are unchanged, so older reports show
+the new labels too.)
+
+**It writes no article wording.** It used to propose a "suggested revision" for
+each flagged claim; new runs give only a reviewer note ("The tool thinks …").
+Older reports still show their suggested wording, under a title saying it is
+not for publication. Nothing in Studio can put either into the article.
+
+**It cannot call a claim wrong without a primary source.** The tool records, per
+claim, whether it rests on a primary source (the paper, the company, the
+regulator), a secondary one (coverage, aggregators, blogs, social posts), an
+abstract or summary only, or nothing. A *possibly inaccurate* or *possibly out of
+date* verdict without a primary source is held back to *the tool could not
+confirm it*, and the tool's first reading is shown as **"held back"**. This is
+enforced in code (`capVerdictToBasis` in `src/lib/fact-check.ts`), not only asked
+of the model. The prompt also tells it that abstracts round figures, to prefer
+primary sources, and to attribute a statement only to the organisation whose own
+source says it. These rules **reduce** the failures seen on 6 December; they
+cannot guarantee them away. What holds the line is that nothing writes to the
+article or the Sources list, and that the fact-checker rules on every flag.
+
+**Copy flags for the fact-checker.** At the top of the report. One click copies
+the whole run as plain text: article title, document id, run date, model, then
+for each claim (flags first) the passage, the tool's verdict, its reasoning,
+the reviewer note, the sources and their kind, and a blank *"Fact-checker
+ruling:"* line. Its first line says the flags are unverified and not for
+publication. It never includes suggested article wording, and every line
+carries a label, so nothing in it reads as article prose. Send it to the
+fact-checker with the research pack. There is still no copy button on a single
+claim: copying one claim's wording is the leak this all exists to stop.
+`src/lib/fact-check-export.test.ts` and `src/sanity/components/ClaimCheckInput.test.ts`
+hold this.
 
 **It never touches the Sources list** (since 24 November 2026). Until then it
 appended the primary sources it named to the article's citations, with no one
@@ -681,9 +730,10 @@ Had the first report not been read, the problem would have vanished silently.
 
 Two practical consequences:
 
-- **Act on a flagged claim while you can see it.** Do not re-run hoping for a
+- **Send the flags to the fact-checker while you can see them** ("Copy flags for
+  the fact-checker" keeps a copy of the whole run). Do not re-run hoping for a
   cleaner report — you may get one without having fixed anything.
-- **Keep a note of what you resolved**, because the report will not remember.
+- **Keep the fact-checker's rulings**, because the report will not remember.
 
 The counts are trustworthy *within* one run: the verdict, the counts and the
 claim list are all written from the same result set in a single patch. Older
@@ -700,7 +750,8 @@ opens the standard publish path silently.
 |---|---|
 | Unresolved `[AUTHOR: …]` placeholders | **BLOCKER** |
 | Fact-check missing, still running, or failed | Warning |
-| Fact-check found major issues | Warning |
+| Studio check flagged a claim as possibly inaccurate (send the flags to the fact-checker) | Warning |
+| An older report records tool wording inserted into the body, unruled | Warning |
 | Statutory quotations not in the source text | Warning |
 | No intelligence tier set | Warning |
 | No sources listed | Warning |
@@ -772,8 +823,8 @@ and the separate purchase-delivery work still required before checkout opens.
 ### The article's three tabs
 
 **Content** — everything you author.
-**Fact Check** — the quotation audit and the fact-check report. Read-only except
-each claim's suggested revision.
+**Fact Check** — the quotation audit and the Studio fact-check report (flags from
+an automated second opinion). All read-only.
 **Provenance (internal)** — where the piece came from. Never shown publicly.
 
 ### What is yours and what is the machine's
@@ -855,33 +906,28 @@ under different tracking parameters is treated as one source on both sides.
 
 ### The fact-check controls
 
-- **A badge** on the document: *Fact-check running* / *failed* / *clean* / *minor
-  issues* / *major issues* / *unverifiable*.
+- **A badge** on the document: *Studio check running* / *failed* / *no flags* /
+  *flags (N to rule on)* / *possibly inaccurate (N to rule on)* / *mostly could
+  not confirm (N to rule on)*. It counts flags for the fact-checker to rule on.
+  It never says "clean", "accurate" or "revisions applied" (since 6 December 2026).
 
-  **The badge follows what you have addressed** (since 21 August 2026). It counts
-  the claims still outstanding, so it reads *"major issues (2 to address)"* and
-  drops to *minor issues* as you insert revisions. Address the last one and it
-  becomes **"N revisions applied"** — deliberately *not* "clean", because
-  inserting a suggested revision does not verify the new sentence against
-  anything. Only a fresh run can say clean. The publish dialog says the same
-  thing in its own words: *"The fact-check predates your revisions."*
-
-  > Before this, the verdict was frozen at the moment the run finished. An editor
-  > who worked through every flagged claim still saw *major issues* with no way to
-  > clear it short of paying for another run.
+  > From 21 August to 6 December 2026 the badge counted down as you inserted the
+  > tool's suggestions ("N revisions applied"). That treated the tool's wording
+  > as the fix. Older reports can still record that a suggestion was inserted
+  > (the *Applied* flag): the badge then reads **"tool wording in text (N)"** in
+  > red, and the publish dialog warns that those passages carry the tool's
+  > wording, unruled. Have the fact-checker check them.
 - **"Run fact-check"** — the action described in §7b. It disables itself and reads
   *"Fact-check running…"* while one is in flight.
-- **The Suggested Revision on a claim is checker wording, not copy.** There is no
-  "Insert into article" or "Copy revision" button any more (removed 24 November
-  2026). On 16 November the checker's phrase "...are not confirmed by the
-  supplied evidence." was inserted into a live Briefing in one click. The field is
-  read-only and a note under each claim says so. To act on a flagged claim, read
-  its evidence and source links, find the passage in the body (the *Original Text*
-  field shows it), and write the corrected sentence yourself. Nothing is published
-  until you press Publish.
-
-  > The count-down badge ("N revisions applied") no longer moves, because nothing
-  > sets the *Applied* flag now. A flagged claim stays flagged until a fresh run.
+- **"Copy flags for the fact-checker"** — at the top of the report; see §7b.
+- **Nothing in the report can change the article.** There is no "Insert into
+  article" or "Copy revision" button (removed 24 November 2026; on 16 November the
+  checker's phrase "...are not confirmed by the supplied evidence." went into a
+  live Briefing in one click). Every field is read-only, and a note under each
+  claim says it is a flag for the fact-checker. To act on a flag: send it to the
+  fact-checker, wait for the ruling, find the passage in the body (the *Original
+  Text* field shows it), and write any change yourself. Nothing is published until
+  you press Publish.
 
 ---
 

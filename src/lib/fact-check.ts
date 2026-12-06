@@ -6,15 +6,29 @@ import { extractArticleText } from './embeddings';
 import { writeClient } from './sanity';
 import { normalizeUrl, publisherFromUrl } from './citations';
 import { verdictFor, type FactCheckVerdict } from './fact-check-verdict';
+import { SOURCE_BASES, type SourceBasis } from './fact-check-labels';
 
 /**
  * On-demand fact-check pipeline, triggered from the Studio "Run fact-check"
  * document action via /api/fact-check.
  *
- * Extracts discrete checkable claims from an article with Claude, verifies
- * each against fresh Exa web searches of primary sources, and patches a
- * structured report onto the document's `factCheck` field. Advisory only —
- * it never edits the body, and it never writes the reader-facing Sources list
+ * Extracts discrete checkable claims from an article with Claude, has a model
+ * judge each against short excerpts from fresh Exa web searches, and patches a
+ * structured report onto the document's `factCheck` field.
+ *
+ * The report is a set of FLAGS for the fact-checker to rule on, not fixes
+ * (Clive, 6 December 2026). The verifier sees only the first stretch of each
+ * search result, which for a paper is usually the abstract, so it can be wrong
+ * in ways only a human reading the primary source will catch. On 6 December
+ * nine of ten of its flags on one Briefing were ruled wrong against primary
+ * sources. So: it writes no proposed article wording (a reviewer note instead,
+ * `issue`), it records what kind of source each verdict rests on
+ * (`sourceBasis`), and it may not call a claim wrong on anything less than a
+ * primary source (`capVerdictToBasis`). Prompt rules reduce the failure modes
+ * but cannot guarantee them; the structural gates are that nothing here writes
+ * article text or Sources, and that Studio has no control that does.
+ *
+ * Advisory only — it never edits the body, and it never writes the reader-facing Sources list
  * (`citations`). Sources the verifier proposes are kept in the report, per
  * claim, as `suggestedSources`, and reach the Sources list only if an editor
  * adds them there by hand (Clive, 24 Nov 2026: a checker-supplied source
@@ -72,7 +86,11 @@ interface ClaimResult {
   confidence: Confidence;
   evidence: string;
   sourceUrls: string[];
-  suggestedRevision?: string;
+  /** What the tool thinks is wrong or missing, as a note to a reviewer. */
+  issue?: string;
+  sourceBasis: SourceBasis | 'unrecorded';
+  /** The verdict the tool reached before `capVerdictToBasis` held it back. */
+  heldBackFrom?: Verdict;
   suggestedCitations: SuggestedCitation[];
   /** URLs of the search results this claim was actually judged against. */
   evidenceUrls: string[];
@@ -235,8 +253,8 @@ Return plain text only — no JSON, no code fences. Repeat this block once per c
 ===CLAIM===
 CLAIM: the factual claim, self-contained, on one line
 LOCATION: a short verbatim fragment copied from the article where the claim appears
-ORIGINAL: the COMPLETE sentence(s) containing this claim, copied EXACTLY verbatim from the article text — this is used for find-and-replace, so it must match character-for-character. Quotation marks, em-dashes and apostrophes are copied as they appear; nothing needs escaping.
-QUERY: the best web search query to find a PRIMARY source for this claim
+ORIGINAL: the COMPLETE sentence(s) containing this claim, copied EXACTLY verbatim from the article text — this is used to find the passage in the body, so it must match character-for-character. Quotation marks, em-dashes and apostrophes are copied as they appear; nothing needs escaping.
+QUERY: the best web search query to find a PRIMARY source for this claim: the paper itself, the company's own release or documentation, the regulator's text, the original dataset. Name the organisation and the document type in the query.
 
 Order claims by how damaging they would be if wrong. Return at most ${cap} blocks. If the article contains no checkable claims, return nothing at all.`;
 
@@ -292,6 +310,7 @@ function unverifiableResult(claim: ExtractedClaim, reason: string): ClaimResult 
     confidence: 'low',
     evidence: reason,
     sourceUrls: [],
+    sourceBasis: 'none',
     suggestedCitations: [],
     evidenceUrls: [],
   };
@@ -301,9 +320,23 @@ async function verifyBatch(
   batch: { claim: ExtractedClaim; evidence: EvidenceItem[] }[],
   today: string,
 ): Promise<ClaimResult[]> {
-  const system = `You are a forensic fact-check verifier for Silicon & Stone. For each claim you receive the original claim plus fresh web search results. Judge each claim ONLY on the supplied evidence — do not rely on your own memory of facts. Today's date is ${today}; use it to judge whether figures or time scales are outdated.
+  const system = `You are an automated second-opinion fact-check assistant for Silicon & Stone. Your output is a set of FLAGS for a human fact-checker, who will rule on each one against the research pack and the primary sources before anything in the article changes. You do not fix the article and you never write replacement wording for it.
 
-Verdicts: "accurate" (evidence confirms it), "inaccurate" (evidence contradicts it), "outdated" (was true, evidence shows newer figures/events supersede it), "needs-context" (true but misleading as stated — could be better explained), "unverifiable" (evidence neither confirms nor refutes).
+For each claim you receive the claim and fresh web search results. Judge each claim ONLY on the supplied evidence; do not rely on your own memory of facts. Today's date is ${today}; use it to judge whether figures or time scales are outdated.
+
+What you can and cannot see:
+- Each search result is a SHORT EXCERPT, usually the first ${EVIDENCE_TEXT_CHARS} characters of the page plus a few highlights. For a research paper that is normally the abstract, not the body.
+- Abstracts and summaries round figures (16.7% becomes "16%", 19.44% becomes "20%"). A precise figure in the article that rounds to the abstract's figure is consistent with it. Never flag a precise figure as wrong, outdated or in need of context because an abstract or summary gives a rounded version of it.
+- If you saw only an abstract or summary, say so (BASIS: abstract-only) and treat any figure the abstract does not state exactly as something you could not confirm.
+
+Which sources count:
+- Prefer PRIMARY sources: the paper itself, the company's own release, blog or documentation, the regulator's or legislature's own text, the original dataset.
+- Third-party coverage, aggregators, vendor round-ups, personal blogs and social media posts (LinkedIn, X and the like) are SECONDARY. They may suggest where to look; they are never grounds on their own for calling a claim wrong.
+- Attribute a statement only to the organisation whose own source says it. If the article says "Company X says Y" and Company X's own page says Y, that is confirmed, even if another page by someone else also says it.
+
+Verdicts: "accurate" (the evidence confirms it), "inaccurate" (a PRIMARY source contradicts it), "outdated" (a PRIMARY source shows newer figures or events supersede it), "needs-context" (true but could mislead as stated), "unverifiable" (the evidence you were given neither confirms nor refutes it, including when you found only secondary sources or an abstract).
+- "inaccurate" and "outdated" require BASIS: primary. Without a primary source, use "unverifiable" and say in ISSUE what you could not confirm.
+- If the article already states the context you would add (for example in the next sentence), do not flag it as needing context.
 
 Return plain text only — no JSON, no code fences. Repeat this block once per claim, in order, with the marker line verbatim on its own line:
 
@@ -311,9 +344,10 @@ Return plain text only — no JSON, no code fences. Repeat this block once per c
 INDEX: the claim number you were given
 VERDICT: one of accurate | inaccurate | outdated | needs-context | unverifiable
 CONFIDENCE: high | medium | low
-EVIDENCE: 1-3 sentence justification citing the specific evidence
+BASIS: primary | secondary | abstract-only | none — the kind of source your verdict rests on (none: no result bore on the claim)
+EVIDENCE: 1-3 sentences on what the evidence says, naming which source says it and quoting it where you can
 SOURCE: url of an evidence item you relied on (repeat this line per url, or omit)
-REVISION: corrected or better-explained wording — ONLY when the verdict is not accurate, otherwise omit the line
+ISSUE: ONLY when the verdict is not accurate: a note to the reviewer saying what you think is wrong or missing and why, in the form "The tool thinks …". Never write replacement sentences for the article, never write text meant to be pasted into it.
 CITATION: title | url | publisher (repeat per citation, or omit)
 
 Quotation marks, em-dashes and apostrophes are written as they appear; nothing needs escaping.
@@ -347,11 +381,10 @@ CITATION: ONLY when the verdict is "accurate", and only PRIMARY sources (officia
       claim: claim.claim,
       locationHint: claim.locationHint,
       originalText: claim.originalText,
-      verdict: asVerdict(row.verdict),
-      confidence: asConfidence(row.confidence),
+      ...capVerdictToBasis(asVerdict(row.verdict), asConfidence(row.confidence), row.basis),
       evidence: row.evidence,
       sourceUrls: row.sourceUrls.slice(0, 5),
-      suggestedRevision: row.suggestedRevision,
+      ...(row.issue ? { issue: row.issue } : {}),
       suggestedCitations: row.suggestedCitations,
       evidenceUrls: evidence.map((e) => e.url).filter(Boolean),
     };
@@ -359,15 +392,20 @@ CITATION: ONLY when the verdict is "accurate", and only PRIMARY sources (officia
 }
 
 const RESULT_BLOCK = /^===RESULT===\s*$/m;
-const RESULT_FIELD = /^(INDEX|VERDICT|CONFIDENCE|EVIDENCE|SOURCE|REVISION|CITATION):\s?/;
+// REVISION is still recognised so that a model which writes one anyway does not
+// have it folded into the field above it; its content is dropped (see ISSUE).
+const RESULT_FIELD = /^(INDEX|VERDICT|CONFIDENCE|BASIS|EVIDENCE|SOURCE|ISSUE|REVISION|CITATION):\s?/;
 
 export type ParsedVerification = {
   index: number;
   verdict: string;
   confidence: string;
+  /** Lower-cased BASIS line, or '' when the model left it out. */
+  basis: string;
   evidence: string;
   sourceUrls: string[];
-  suggestedRevision?: string;
+  /** The reviewer note. A REVISION line is never read into this. */
+  issue?: string;
   suggestedCitations: { title: string; url: string; publisher?: string }[];
 };
 
@@ -380,14 +418,15 @@ export function parseVerificationResults(raw: string): ParsedVerification[] {
     const index = Number.parseInt(first('INDEX'), 10);
     if (!Number.isInteger(index)) continue;
 
-    const revision = first('REVISION');
+    const issue = first('ISSUE');
     out.push({
       index,
       verdict: first('VERDICT').toLowerCase(),
       confidence: first('CONFIDENCE').toLowerCase(),
+      basis: first('BASIS').toLowerCase(),
       evidence: first('EVIDENCE'),
       sourceUrls: (fields.SOURCE ?? []).map((u) => u.trim()).filter(Boolean),
-      suggestedRevision: revision || undefined,
+      issue: issue || undefined,
       // `title | url | publisher`; the url is the only part worth failing over.
       suggestedCitations: (fields.CITATION ?? [])
         .map((line) => line.split('|').map((part) => part.trim()))
@@ -397,6 +436,40 @@ export function parseVerificationResults(raw: string): ParsedVerification[] {
   }
 
   return out;
+}
+
+/** Verdicts that say the article is wrong, which only a primary source may support. */
+const ADVERSE: ReadonlySet<Verdict> = new Set<Verdict>(['inaccurate', 'outdated']);
+
+/**
+ * Hold a verdict to what its source can bear (6 December 2026).
+ *
+ * The tool called figures wrong on the strength of a paper's rounded abstract
+ * and called a release date wrong on the strength of third-party sites and a
+ * LinkedIn post. So an adverse verdict ("inaccurate", "outdated") stands only
+ * when the model says it rests on a primary source. Anything less, including a
+ * missing or unreadable BASIS line, is held back to "unverifiable" at low
+ * confidence, and the verdict the model reached is kept as `heldBackFrom` so
+ * the fact-checker can still see it. A claim the model "confirmed" with no
+ * source at all is held back the same way.
+ *
+ * This is code, not prompt, so a model that ignores the prompt's rule still
+ * cannot produce an unsupported "inaccurate".
+ */
+export function capVerdictToBasis(
+  verdict: Verdict,
+  confidence: Confidence,
+  rawBasis: string,
+): { verdict: Verdict; confidence: Confidence; sourceBasis: SourceBasis | 'unrecorded'; heldBackFrom?: Verdict } {
+  const sourceBasis = (SOURCE_BASES as string[]).includes(rawBasis)
+    ? (rawBasis as SourceBasis)
+    : 'unrecorded';
+  const unsupportedAdverse = ADVERSE.has(verdict) && sourceBasis !== 'primary';
+  const unsupportedConfirm = verdict === 'accurate' && sourceBasis === 'none';
+  if (unsupportedAdverse || unsupportedConfirm) {
+    return { verdict: 'unverifiable', confidence: 'low', sourceBasis, heldBackFrom: verdict };
+  }
+  return { verdict, confidence, sourceBasis };
 }
 
 /**
@@ -409,20 +482,20 @@ function overallVerdict(results: ClaimResult[]): FactCheckVerdict {
 }
 
 function buildSummary(results: ClaimResult[], verdict: string): string {
-  if (!results.length) return 'No externally checkable claims were found in this article.';
+  if (!results.length) return 'The tool found no externally checkable claims in this article.';
   const count = (v: Verdict) => results.filter((r) => r.verdict === v).length;
+  const flags = results.length - count('accurate');
   const parts = [
-    `${results.length} claims checked`,
-    `${count('accurate')} accurate`,
-    count('inaccurate') ? `${count('inaccurate')} inaccurate` : null,
-    count('outdated') ? `${count('outdated')} outdated` : null,
-    count('needs-context') ? `${count('needs-context')} need context` : null,
-    count('unverifiable') ? `${count('unverifiable')} unverifiable` : null,
+    `The tool looked at ${results.length} claims and raised ${flags} flag${flags === 1 ? '' : 's'}`,
+    count('inaccurate') ? `${count('inaccurate')} possibly inaccurate` : null,
+    count('outdated') ? `${count('outdated')} possibly out of date` : null,
+    count('needs-context') ? `${count('needs-context')} may need context` : null,
+    count('unverifiable') ? `${count('unverifiable')} it could not confirm` : null,
   ].filter(Boolean);
   const action =
     verdict === 'clean'
-      ? 'No action needed.'
-      : 'Review the flagged claims below and apply suggested revisions manually before publishing.';
+      ? 'No flags is not a ruling: the fact-checker still rules on the piece.'
+      : 'Send the flags to the fact-checker to be ruled on. Do not change the article on the tool\'s word.';
   return `${parts.join(', ')}. ${action}`;
 }
 
@@ -558,9 +631,13 @@ export async function runFactCheck(targetId: string, requestedAt: string): Promi
           ...(r.originalText ? { originalText: r.originalText } : {}),
           verdict: r.verdict,
           confidence: r.confidence,
+          ...(r.sourceBasis !== 'unrecorded' ? { sourceBasis: r.sourceBasis } : {}),
+          ...(r.heldBackFrom ? { heldBackFrom: r.heldBackFrom } : {}),
           evidence: r.evidence,
           sourceUrls: r.sourceUrls,
-          ...(r.suggestedRevision ? { suggestedRevision: r.suggestedRevision } : {}),
+          // No suggested article wording is stored any more (6 December 2026):
+          // only a reviewer note. See the module comment.
+          ...(r.issue ? { issue: r.issue } : {}),
           ...(suggestedSources.length ? { suggestedSources } : {}),
         };
       }),

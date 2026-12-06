@@ -15,10 +15,16 @@ import { findPassageBlock } from '@/lib/claim-passage'
  * is that no Studio control carries checker wording into a reader-facing
  * field; an editor writes the words in the body themselves. A guard test
  * (`ClaimCheckInput.test.ts`) pins this.
+ *
+ * Since 6 December 2026 the card also says what the claim is: a flag from an
+ * automated second opinion, for the fact-checker to rule on. New reports carry
+ * no suggested wording at all, only a reviewer note (`issue`); the whole-report
+ * export for the fact-checker lives in FactCheckReportInput, never here.
  */
 
 interface ClaimValue {
   originalText?: string
+  verdict?: string
   suggestedRevision?: string
 }
 
@@ -39,22 +45,30 @@ export function ClaimCheckInput(props: ObjectInputProps) {
     [body, canLocate, value],
   )
 
+  const noIssue = value?.verdict === 'accurate'
+
   return (
     <Stack space={4}>
       {props.renderDefault(props)}
       <Card padding={3} radius={2} tone="caution" border>
         <Stack space={3}>
           <Text size={1} weight="medium">
-            {hasRevision
-              ? 'The suggested revision above is checker wording. It is not for publication.'
-              : 'No suggested revision for this claim.'}
+            {noIssue
+              ? 'The tool found no issue with this claim. That is its opinion, not a ruling.'
+              : 'This is a flag from an automated second opinion, not a finding.'}
           </Text>
           <Text size={1} muted>
-            {hasRevision
-              ? 'Studio cannot put it into the article. Read the evidence and the source links, then write the sentence in the body yourself, in the house voice.'
-              : 'Read the evidence and the source links. If the article needs a fix, write it in the body yourself, in the house voice.'}{' '}
-            Nothing is published until you press Publish.
+            Have the fact-checker rule on it against the research pack and primary sources
+            (use “Copy flags for the fact-checker” at the top of the report). Change the article
+            only after that ruling, and write the sentence in the body yourself. Nothing is
+            published until you press Publish.
           </Text>
+          {hasRevision && (
+            <Text size={1} muted>
+              This older report also holds suggested wording from the tool. It is not for
+              publication, and Studio cannot put it into the article.
+            </Text>
+          )}
           {canLocate && (
             <Text size={1} muted>
               {located
