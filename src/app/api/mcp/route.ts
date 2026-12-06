@@ -61,6 +61,13 @@ const MAX_BODY_BYTES = 500_000
  */
 const ALLOWED_ORIGINS: string[] = []
 
+// Method strings are caller-controlled too. Never send arbitrary strings,
+// request parameters, credentials or captured content to runtime logs.
+const LOGGED_METHODS = new Set([
+  'initialize', 'notifications/initialized', 'ping', 'server/discover',
+  'tools/list', 'tools/call', 'subscriptions/listen', 'notifications/cancelled',
+])
+
 function originRejected(request: Request): boolean {
   const origin = request.headers.get('origin')
   if (!origin) return false
@@ -125,6 +132,22 @@ function buildHandler(request: Request) {
     },
     {
       serverInfo: { name: 'silicon-and-stone-knowledge', version: '1.0.0' },
+      // These six tools do not publish change notifications. The SDK otherwise
+      // accepts subscriptions/listen and holds its SSE response open until the
+      // platform kills it at maxDuration, prompting clients to reconnect.
+      maxSubscriptions: 0,
+      onEvent(event) {
+        if (event.type !== 'REQUEST_RECEIVED' && event.type !== 'REQUEST_COMPLETED') return
+        const method = LOGGED_METHODS.has(event.method) ? event.method : 'unknown'
+        if (event.type === 'REQUEST_RECEIVED') {
+          console.info('MCP request received', { method })
+        } else {
+          // The handler has returned headers, not necessarily closed a stream.
+          console.info('MCP response ready', {
+            method, responseReadyMs: event.duration, status: event.status,
+          })
+        }
+      },
       instructions:
         'Saves ideas, observations, conversation extracts and sources into the Silicon & Stone knowledge inbox for human review, and reads back what is waiting there. Captured records are always drafts awaiting review; nothing here publishes or deletes.',
     },
@@ -174,6 +197,9 @@ async function handle(request: Request): Promise<Response> {
     method: request.method,
     headers: request.headers,
     body: raw,
+    // Preserve client disconnects through the body-size guard so the transport
+    // can tear down any in-flight exchange rather than waiting for a timeout.
+    signal: request.signal,
   })
 
   const authed = withMcpAuth(
