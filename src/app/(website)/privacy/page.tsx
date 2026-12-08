@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/badge'
  * The one place this page's date is set. Move it only when Clive has approved
  * the changed wording.
  */
-const LAST_UPDATED = 'November 2026'
+const LAST_UPDATED = 'December 2026'
 
 export const metadata: Metadata = {
   title: 'Privacy Policy | Silicon and Stone',
@@ -80,7 +80,7 @@ export default function PrivacyPage() {
                 </li>
                 <li className="flex items-start gap-2">
                   <span className="text-stone-teal mt-1">-</span>
-                  <span><strong className="text-text-primary">Assessments in progress:</strong> The AI Act Compliance Checker keeps your answers on our server against an anonymous identifier held in a cookie, so a refresh does not lose them. They are deleted 24 hours after you last open or use the Checker, and are not linked to you. The Working Map Starter keeps your answers in your own browser only, so a refresh does not lose them. They are not sent to us. They have no expiry date and stay until you clear them. To clear them, use “Clear my answers” on the opening screen, or “Clear my answers and start again” on the result screen. Clearing this site’s data in your browser settings also removes them. The Supply Chain Mapper, Scenario Modeler and Policy Stress-Test do not save your answers, so a refresh clears them.</span>
+                  <span><strong className="text-text-primary">Assessments in progress:</strong> The AI Act Compliance Checker keeps your answers on our server against an anonymous identifier held in a cookie, so a refresh does not lose them. They are deleted 24 hours after you last open or use the Checker, and are not linked to you. The Working Map Starter keeps your answers in your own browser only, so a refresh does not lose them. They are not sent to us. We set no expiry date, so they stay until you clear them, unless your browser removes them first: Safari, for example, removes a site’s stored data after seven days of use in which you have not used the site. To clear them, use “Clear my answers” on the opening screen, or “Clear my answers and start again” on the result screen. Clearing this site’s data in your browser settings also removes them. The Supply Chain Mapper, Scenario Modeler and Policy Stress-Test do not save your answers, so a refresh clears them.</span>
                 </li>
               </ul>
             </div>

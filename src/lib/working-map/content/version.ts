@@ -7,7 +7,7 @@
  * is added and the new fingerprint is recorded. Content and version move
  * together, or a fact-checked result can no longer be traced to its text.
  */
-export const MAP_PACK_DATE = '2026-12-08b'
+export const MAP_PACK_DATE = '2026-12-08c'
 export const MAP_PACK_VERSION = `Map pack ${MAP_PACK_DATE}`
 
 export const MAP_PACK_CHANGELOG: { version: string; note: string }[] = [
@@ -27,7 +27,11 @@ export const MAP_PACK_CHANGELOG: { version: string; note: string }[] = [
     version: '2026-12-08b',
     note: 'Round four: the replace notice says the visitor’s own answers are still kept and that keeping them drops the changes, with buttons "Keep my saved answers" and "Replace my saved answers", and stays in view while an example is changed; the two typed-text help lines say the text does not change the map or job list; the unused paid-route intro string is removed.',
   },
+  {
+    version: '2026-12-08c',
+    note: 'Round five: the opening tile no longer says the visitor’s answers are kept until they clear them (a browser may remove stored data sooner); the privacy page says so in full.',
+  },
 ]
 
 /** sha256 of the pack content (see pack-version.test.ts). Update only together with MAP_PACK_DATE. */
-export const MAP_PACK_FINGERPRINT = '4d4ed4ad5e1749d9805cf8d092bc2570d571a170817585cd83d76d64a09b2e11'
+export const MAP_PACK_FINGERPRINT = 'd58943682bb58a668b6044678fc0bad17b09e64759025b37ccdaf4a69d935f5c'

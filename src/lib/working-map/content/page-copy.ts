@@ -55,7 +55,7 @@ export const TILES: [string, string][] = [
   ['Nine questions', 'On three screens.'],
   ['In plain words', 'Things, links and jobs, written as plain sentences.'],
   ['Not tied to one AI', 'The map and the job list do not depend on a supplier.'],
-  ['Yours to keep', 'Print it or download it. Nothing is gated. Your answers are kept in this browser only, until you clear them.'],
+  ['Yours to keep', 'Print it or download it. Nothing is gated. Your answers are kept in this browser only.'],
 ]
 
 export const METHOD = {
