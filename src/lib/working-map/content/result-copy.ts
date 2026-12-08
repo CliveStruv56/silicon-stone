@@ -17,7 +17,7 @@ export const GROUPS: { id: GroupId; title: string }[] = [
  */
 export const JOB_NOTES: Record<NoteRuleId, { text: string; linksToChecker: boolean }> = {
   J2: {
-    text: 'The EU’s AI Act may treat this job as high-risk.',
+    text: 'The EU AI Act may treat this job as high-risk.',
     linksToChecker: true,
   },
   J3: {
@@ -74,7 +74,7 @@ export const STAND: Record<SwitchAnswer, string> = {
   some_effort: 'You could switch, at a cost. Writing each job down by what it needs should bring that cost down.',
   rely_on_it: 'For now, one supplier decides what your AI can do and what it costs. Start with the swap test on your most important job.',
   little_ai: 'You are starting clean. Write the map and the jobs first, and choose tools second.',
-  not_sure: 'Not knowing is common. The swap test above is a quick way to find out.',
+  not_sure: 'Not knowing is a fair answer. The swap test above is a quick way to find out.',
 }
 export const STAND_NOTE = 'This is drawn from your answer to one question, so treat it as a first reading.'
 
@@ -128,7 +128,7 @@ export const RESULT_COPY = {
   sheetIntro: 'One row for each AI job you marked. The tool fills in what each job needs and the check a person makes.',
   sheetNone: 'You did not mark any AI jobs, so the sheet is empty. You can go back and mark some.',
   pencilLine: 'Write the tool and switch columns in pencil. The job and what it needs should outlast whichever AI tool you use.',
-  pencilPrivacy: 'What you type here is kept in this browser only, with your answers. It is not sent to us, and no rule reads it.',
+  pencilPrivacy: 'What you type here is kept in this browser only, with your answers. It is not sent to us, and the tool does not use it.',
   colJob: 'Job',
   colStatus: 'Doing now, or would like',
   colWorksOn: 'Works on these things',
@@ -145,7 +145,7 @@ export const RESULT_COPY = {
   movesTitle: 'Three things to do next',
   movesTitleFew: 'Things to do next',
   whyLabel: 'Why:',
-  keepersTitle: 'Who looks after each thing?',
+  keepersTitle: 'Who looks after what',
   keepersBody: 'Each thing needs one person who decides what it means and keeps it right. Write a name beside each.',
   notTitle: 'What this is not',
   notLines: [

@@ -35,7 +35,7 @@ export const PAID_ROUTE = {
   actionLabel: 'Go through your Working Map with an adviser',
   /** TOOL_JOURNEYS intro: one or two sentences, as the other tools have. */
   intro:
-    'Which gaps matter most, and what should you write down first? Go through your Working Map with an independent adviser, and leave with priorities and next steps in writing.',
+    'Find out which gaps matter most and what to write down first. Go through your Working Map with an independent adviser, and leave with priorities and next steps in writing.',
   /** The band beneath the tool. */
   bandEyebrow: 'If you want a second opinion',
   bandIntro:
@@ -55,7 +55,7 @@ export const HERO = {
 }
 
 export const TILES: [string, string][] = [
-  ['Nine questions', 'In plain English, on three screens.'],
+  ['Nine questions', 'On three screens.'],
   ['In plain words', 'Things, links and jobs, written as plain sentences.'],
   ['Not tied to one AI', 'The map and the job list do not depend on a supplier.'],
   ['Yours to keep', 'Print it or download it. Nothing is gated. Your answers are kept in this browser only, until you clear them.'],
@@ -111,15 +111,27 @@ export const UI = {
  */
 export const SAVED = {
   /** Shown on the intro when this browser holds answers from an earlier visit. */
-  found: 'Your answers from last time are kept in this browser.',
+  found: 'Your answers are kept in this browser.',
   resume: 'Carry on where I left off',
   clear: 'Clear my answers',
   /** Shown once after clearing. */
   cleared: 'Your answers have been cleared from this browser.',
 }
 
+/**
+ * Shown while a worked example the visitor has changed is on screen and this
+ * browser already holds their own kept answers. Nothing is saved until they
+ * choose (`session.ts`). "Keep my answers" closes the example; "Replace my
+ * answers" saves what is on screen over the kept answers.
+ */
+export const REPLACE = {
+  notice: 'You have changed this example. Saving it would replace the answers kept in this browser.',
+  replace: 'Replace my answers',
+  keep: 'Keep my answers',
+}
+
 export const PRIVACY_LINE =
-  'Your answers are kept in this browser only, so a refresh does not lose them. They are not sent to us, and we do not ask for your email.'
+  'Your answers are kept in this browser only, so a refresh does not lose them. They are not sent to us, and you do not need to give your email.'
 
 /** The Markdown download's file name. */
 export const DOWNLOAD_FILENAME = 'working-map-{date}.md'

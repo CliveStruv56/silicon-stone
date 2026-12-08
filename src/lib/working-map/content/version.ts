@@ -7,7 +7,7 @@
  * is added and the new fingerprint is recorded. Content and version move
  * together, or a fact-checked result can no longer be traced to its text.
  */
-export const MAP_PACK_DATE = '2026-12-06b'
+export const MAP_PACK_DATE = '2026-12-08'
 export const MAP_PACK_VERSION = `Map pack ${MAP_PACK_DATE}`
 
 export const MAP_PACK_CHANGELOG: { version: string; note: string }[] = [
@@ -19,7 +19,11 @@ export const MAP_PACK_CHANGELOG: { version: string; note: string }[] = [
     version: '2026-12-06b',
     note: 'Round two: the publication fact-check fixes (fc-2026-12-06-ss-working-map-starter-content: no page or time claims, data protection and AI disclosure needs, Contract, Certificate, Qualification, client project links) and the brand-voice fixes; answers kept in this browser; the Advisory Briefing as the paid route; rule ids no longer shown.',
   },
+  {
+    version: '2026-12-08',
+    note: 'Round three: the privacy line no longer says no email is asked for (the newsletter card is optional); a worked example the visitor changes is never saved over their kept answers unless they agree (new notice and two buttons); keepers heading is a label, not a question; small voice fixes (kept-answers notice, tile, paid-route intro, two lines that said "rule").',
+  },
 ]
 
 /** sha256 of the pack content (see pack-version.test.ts). Update only together with MAP_PACK_DATE. */
-export const MAP_PACK_FINGERPRINT = '32a359bd71e3c4461fd48ad74993cea6462b46f2cc576fdade139a84e9a220d8'
+export const MAP_PACK_FINGERPRINT = 'df70b58fbf00849e14683dc1b77171ccd8b7e9f89519c9020258c2b60c196c6a'

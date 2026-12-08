@@ -10,18 +10,24 @@
  * the result; the newsletter card below the result is optional and sends only
  * the address typed into it. The result comes from `buildWorkingMap()`, a
  * deterministic rule pack; no language model is used.
+ *
+ * Kept answers are only ever replaced after the visitor has been told and has
+ * agreed, or when they clear them. A worked example is never saved; changing
+ * one while answers are kept shows `ReplaceNotice` and still saves nothing
+ * until the visitor agrees. The rules are in `session.ts`.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { buildWorkingMap, EMPTY_ANSWERS } from '@/lib/working-map/engine'
+import { buildWorkingMap } from '@/lib/working-map/engine'
 import { fill } from '@/lib/working-map/labels'
 import { workingMapMarkdown } from '@/lib/working-map/markdown'
 import { EXAMPLES as EXAMPLE_CASES } from '@/lib/working-map/content/examples'
-import { DOWNLOAD_FILENAME, EXAMPLES, HERO, METHOD, PRIVACY_LINE, SAVED, TILES } from '@/lib/working-map/content/page-copy'
+import { DOWNLOAD_FILENAME, EXAMPLES, HERO, METHOD, PRIVACY_LINE, REPLACE, SAVED, TILES } from '@/lib/working-map/content/page-copy'
 import { SCREENS } from '@/lib/working-map/content/questions'
 import { SWAP_TEST } from '@/lib/working-map/content/result-copy'
 import { clearSaved, hasContent, loadSaved, writeSaved, type SavedStage } from '@/lib/working-map/saved-answers'
+import { initialSession, needsReplaceAnswer, savePlan, sessionReducer, type Edit } from '@/lib/working-map/session'
 import { ToolSubscribeCard } from '@/components/tools/ToolSubscribeCard'
 import { SITE_URL } from '@/lib/site'
 import type { Answers, PencilNotes } from '@/lib/working-map/types'
@@ -29,9 +35,6 @@ import { QuestionScreens, type Patch } from './QuestionScreens'
 import { WorkingMapResultView } from './WorkingMapResult'
 
 type Stage = 'intro' | number | 'result'
-
-const EMPTY_PENCIL: PencilNotes = { jobs: {}, thingKeepers: {} }
-const noTicks = () => SWAP_TEST.map(() => false)
 
 function downloadText(text: string, filename: string) {
   const blob = new Blob([text], { type: 'text/markdown;charset=utf-8' })
@@ -65,6 +68,25 @@ function SavedNotice({ saved, cleared, onResume, onClear }: { saved: boolean; cl
         </Button>
         <Button type="button" size="sm" variant="outline" onClick={onClear}>
           {SAVED.clear}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+function ReplaceNotice({ onReplace, onKeep }: { onReplace: () => void; onKeep: () => void }) {
+  return (
+    <div
+      role="status"
+      className="sticky top-2 z-30 mb-6 flex flex-col gap-3 rounded-md border border-silicon-amber/60 bg-slate-deep p-3 shadow-lg sm:flex-row sm:items-center print:hidden"
+    >
+      <p className="flex-1 text-sm text-text-primary">{REPLACE.notice}</p>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" size="sm" onClick={onKeep} className="bg-stone-teal text-ink-on-accent hover:bg-stone-teal/90">
+          {REPLACE.keep}
+        </Button>
+        <Button type="button" size="sm" variant="outline" onClick={onReplace}>
+          {REPLACE.replace}
         </Button>
       </div>
     </div>
@@ -149,12 +171,8 @@ function Intro({
 
 export function WorkingMapStarter() {
   const [stage, setStage] = useState<Stage>('intro')
-  const [answers, setAnswers] = useState<Answers>(EMPTY_ANSWERS)
-  const [pencil, setPencil] = useState<PencilNotes>(EMPTY_PENCIL)
-  const [swapTicks, setSwapTicks] = useState<boolean[]>(noTicks)
-  /** 'example' while an unchanged worked example is on screen: it is never saved over the visitor's own answers. */
-  const [source, setSource] = useState<'own' | 'example'>('own')
-  const [loaded, setLoaded] = useState(false)
+  const [session, dispatch] = useReducer(sessionReducer, undefined, initialSession)
+  const { answers, pencil, swapTicks, source } = session
   const [cleared, setCleared] = useState(false)
   /** The last question screen or result, so the intro's "carry on" returns there. */
   const lastStage = useRef<SavedStage>(0)
@@ -165,70 +183,61 @@ export function WorkingMapStarter() {
   useEffect(() => {
     const saved = loadSaved(SWAP_TEST.length)
     if (saved && hasContent(saved)) {
-      setAnswers(saved.answers)
-      setPencil(saved.pencil)
-      setSwapTicks(saved.swapTicks)
       lastStage.current = saved.stage
       setStage(saved.stage)
     }
-    setLoaded(true)
+    dispatch({ type: 'loaded', saved })
   }, [])
 
   useEffect(() => {
     if (stage !== 'intro') lastStage.current = stage
   }, [stage])
 
-  // Keep the visitor's own answers in this browser. Never before the first read, and never an unchanged example.
+  // Keep the visitor's own answers in this browser. `savePlan` says nothing to write before the first read,
+  // for an example, or for an example that has been changed and not yet agreed to replace the kept answers.
   useEffect(() => {
-    if (!loaded || source !== 'own') return
-    writeSaved({ answers, pencil, swapTicks, stage: stage === 'intro' ? lastStage.current : stage })
-  }, [loaded, source, answers, pencil, swapTicks, stage])
+    const plan = savePlan(session, stage === 'intro' ? lastStage.current : stage)
+    if (plan) writeSaved(plan)
+  }, [session, stage])
 
   useEffect(() => {
     window.scrollTo({ top: 0 })
   }, [stage])
 
-  const own = useCallback(() => {
-    setSource('own')
+  /** Is anything of the visitor's already kept in this browser? Read at the moment of the change. */
+  const keptNow = () => {
+    const saved = loadSaved(SWAP_TEST.length)
+    return Boolean(saved && hasContent(saved))
+  }
+  const edit = (e: Edit) => {
     setCleared(false)
-  }, [])
+    dispatch({ type: 'edit', edit: e, kept: keptNow() })
+  }
 
-  const patch: Patch = (p) => {
-    own()
-    setAnswers((a) => ({ ...a, ...(typeof p === 'function' ? p(a) : p) }))
-  }
-  const editPencil = (p: PencilNotes) => {
-    own()
-    setPencil(p)
-  }
-  const toggleTick = (i: number) => {
-    own()
-    setSwapTicks((t) => t.map((v, j) => (j === i ? !v : v)))
-  }
+  const patch: Patch = (p) => edit({ kind: 'answers', patch: p })
+  const editPencil = (p: PencilNotes) => edit({ kind: 'pencil', pencil: p })
+  const toggleTick = (i: number) => edit({ kind: 'tick', index: i })
   const clearAll = () => {
     clearSaved()
-    setAnswers(EMPTY_ANSWERS)
-    setPencil(EMPTY_PENCIL)
-    setSwapTicks(noTicks())
-    setSource('own')
+    dispatch({ type: 'clear' })
     lastStage.current = 0
     setCleared(true)
     setStage('intro')
   }
 
-  /** Leaving an unchanged example: put the visitor's own kept answers (if any) back, without clearing them. */
+  /** Leaving a worked example, changed or not: the visitor's own kept answers (if any) come back, untouched. */
   const leaveExample = () => {
     const saved = loadSaved(SWAP_TEST.length)
-    setAnswers(saved?.answers ?? EMPTY_ANSWERS)
-    setPencil(saved?.pencil ?? EMPTY_PENCIL)
-    setSwapTicks(saved?.swapTicks ?? noTicks())
+    dispatch({ type: 'leave-example', saved })
     lastStage.current = saved?.stage ?? 0
-    setSource('own')
     setStage('intro')
   }
+  const notice = needsReplaceAnswer(session) ? (
+    <ReplaceNotice onReplace={() => dispatch({ type: 'replace-kept' })} onKeep={leaveExample} />
+  ) : null
 
   if (stage === 'intro') {
-    const hasAnswers = loaded && hasContent({ answers, pencil, swapTicks, stage: 0 })
+    const hasAnswers = session.loaded && source === 'own' && hasContent({ answers, pencil, swapTicks, stage: 0 })
     return (
       <Intro
         notice={<SavedNotice saved={hasAnswers} cleared={cleared} onResume={() => setStage(lastStage.current)} onClear={clearAll} />}
@@ -237,10 +246,7 @@ export function WorkingMapStarter() {
           setStage(0)
         }}
         onExample={(a) => {
-          setAnswers(structuredClone(a))
-          setPencil(EMPTY_PENCIL)
-          setSwapTicks(noTicks())
-          setSource('example')
+          dispatch({ type: 'open-example', answers: a })
           setCleared(false)
           setStage('result')
         }}
@@ -250,25 +256,30 @@ export function WorkingMapStarter() {
 
   if (typeof stage === 'number') {
     return (
-      <QuestionScreens
-        screen={stage}
-        answers={answers}
-        patch={patch}
-        onBack={() => setStage(stage === 0 ? 'intro' : stage - 1)}
-        onNext={() => setStage(stage === SCREENS.length - 1 ? 'result' : stage + 1)}
-      />
+      <>
+        {notice && <div className="mx-auto max-w-5xl px-4 pt-6 sm:px-6 lg:px-8">{notice}</div>}
+        <QuestionScreens
+          screen={stage}
+          answers={answers}
+          patch={patch}
+          // Back from the first screen on an example is leaving it: the visitor's own kept answers return.
+          onBack={() => (stage > 0 ? setStage(stage - 1) : source === 'own' ? setStage('intro') : leaveExample())}
+          onNext={() => setStage(stage === SCREENS.length - 1 ? 'result' : stage + 1)}
+        />
+      </>
     )
   }
 
   return (
     <>
+      {notice && <div className="mx-auto max-w-5xl px-4 pt-6 sm:px-6 lg:px-8">{notice}</div>}
       <WorkingMapResultView
         result={result!}
         pencil={pencil}
         setPencil={editPencil}
         swapTicks={swapTicks}
         onToggleTick={toggleTick}
-        isExample={source === 'example'}
+        isExample={source !== 'own'}
         onPrint={() => window.print()}
         onDownload={() =>
           downloadText(
@@ -277,7 +288,7 @@ export function WorkingMapStarter() {
           )
         }
         onEdit={() => setStage(0)}
-        onRestart={source === 'example' ? leaveExample : clearAll}
+        onRestart={source === 'own' ? clearAll : leaveExample}
       />
       {/* Optional, below the result, never needed to see, print or download it. It sends only the address typed into it. */}
       <div className="mx-auto max-w-5xl px-4 pb-6 sm:px-6 lg:px-8 print:hidden">
