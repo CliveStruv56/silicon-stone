@@ -7,7 +7,7 @@
  * is added and the new fingerprint is recorded. Content and version move
  * together, or a fact-checked result can no longer be traced to its text.
  */
-export const MAP_PACK_DATE = '2026-12-08d'
+export const MAP_PACK_DATE = '2026-12-08e'
 export const MAP_PACK_VERSION = `Map pack ${MAP_PACK_DATE}`
 
 export const MAP_PACK_CHANGELOG: { version: string; note: string }[] = [
@@ -33,9 +33,13 @@ export const MAP_PACK_CHANGELOG: { version: string; note: string }[] = [
   },
   {
     version: '2026-12-08d',
-    note: 'Round six: Clive ruled on the house banned word "easily". The two answer options read "Without much trouble" and "Yes, without much trouble", the highlighted-links legend says "replace without much trouble", and the Supplier card detail reads "how hard they are to replace". Wording only; answer ids, rules and the saved-answer format are unchanged.',
+    note: 'Round six: Clive ruled on the house banned word "easily". The two answer options read "Without much trouble" and "Yes, without much trouble", and the Supplier card detail reads "how hard they are to replace". Wording only; answer ids, rules and the saved-answer format are unchanged.',
+  },
+  {
+    version: '2026-12-08e',
+    note: 'Round seven: the highlighted-links legend now names the answers that trigger it: "Highlighted: a link through a supplier you said you could not replace, or were not sure you could." Wording only; rules and answer ids are unchanged.',
   },
 ]
 
 /** sha256 of the pack content (see pack-version.test.ts). Update only together with MAP_PACK_DATE. */
-export const MAP_PACK_FINGERPRINT = 'ade9f3dd59b7fee0c1f819456d25830f9c3c43b0e8427a8861c44aa468ecef5c'
+export const MAP_PACK_FINGERPRINT = 'bec79dd124885c380d15ad022f68c7f58f00d715c0caadaef1a2325345799f99'

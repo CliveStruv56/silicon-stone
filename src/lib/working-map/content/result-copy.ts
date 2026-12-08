@@ -112,7 +112,7 @@ export const RESULT_COPY = {
   mapIntro: 'Each card is a thing your business deals in. The sentences under each group are the links between them.',
   markedLegend: 'Marked: needed by a test question you chose.',
   markedBadge: 'Needed by your questions',
-  highlightedLegend: 'Highlighted: a link through a supplier you could not replace without much trouble.',
+  highlightedLegend: 'Highlighted: a link through a supplier you said you could not replace, or were not sure you could.',
   detailsLabel: 'Details',
   keeperLabel: 'Keeper',
   keeperPlaceholder: 'Write a name',
