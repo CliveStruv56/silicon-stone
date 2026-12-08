@@ -33,9 +33,6 @@ export const LISTING = {
 export const PAID_ROUTE = {
   /** The link under the tool's card on /tools. */
   actionLabel: 'Go through your Working Map with an adviser',
-  /** TOOL_JOURNEYS intro: one or two sentences, as the other tools have. */
-  intro:
-    'Find out which gaps matter most and what to write down first. Go through your Working Map with an independent adviser, and leave with priorities and next steps in writing.',
   /** The band beneath the tool. */
   bandEyebrow: 'If you want a second opinion',
   bandIntro:
@@ -121,13 +118,14 @@ export const SAVED = {
 /**
  * Shown while a worked example the visitor has changed is on screen and this
  * browser already holds their own kept answers. Nothing is saved until they
- * choose (`session.ts`). "Keep my answers" closes the example; "Replace my
- * answers" saves what is on screen over the kept answers.
+ * choose (`session.ts`). "Keep my saved answers" closes the example and drops
+ * the changes; "Replace my saved answers" saves what is on screen over them.
  */
 export const REPLACE = {
-  notice: 'You have changed this example. Saving it would replace the answers kept in this browser.',
-  replace: 'Replace my answers',
-  keep: 'Keep my answers',
+  notice:
+    'You have changed this example. Your own answers are still kept in this browser. Keeping them closes the example and drops your changes.',
+  replace: 'Replace my saved answers',
+  keep: 'Keep my saved answers',
 }
 
 export const PRIVACY_LINE =

@@ -28,6 +28,7 @@ export const TOOL_JOURNEYS = {
   'working-map-starter': {
     offering: offeringById('advisory-briefing'),
     actionLabel: WORKING_MAP_ROUTE.actionLabel,
-    intro: WORKING_MAP_ROUTE.intro,
+    // Nothing renders a journey's intro today; it reuses the band's already-checked wording rather than a second string.
+    intro: WORKING_MAP_ROUTE.bandIntro,
   },
 } as const

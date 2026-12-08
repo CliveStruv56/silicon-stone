@@ -74,21 +74,50 @@ function SavedNotice({ saved, cleared, onResume, onClear }: { saved: boolean; cl
   )
 }
 
-function ReplaceNotice({ onReplace, onKeep }: { onReplace: () => void; onKeep: () => void }) {
+/**
+ * The replace notice. It must be in view wherever the visitor can type or
+ * answer while changes to an example are not being saved, on the result and on
+ * every question screen. So the bar is `sticky` and a direct child of the
+ * page's tall content column (a sticky element only sticks inside its parent,
+ * so it must not sit in a wrapper that holds nothing else). The bar itself is
+ * always mounted and empty when there is nothing to say, so the polite live
+ * region announces the notice when it appears. Compact, opaque, hidden in print.
+ * It sits above the site header (which is itself sticky, and returns on a
+ * phone when the visitor scrolls up), and while it shows the page's scroll
+ * padding equals its height, so a field tabbed into is never left under it.
+ */
+function ReplaceBar({ show, onReplace, onKeep }: { show: boolean; onReplace: () => void; onKeep: () => void }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const root = document.documentElement
+    const el = ref.current
+    if (!show || !el) return
+    const apply = () => root.style.setProperty('scroll-padding-top', `${el.offsetHeight}px`)
+    apply()
+    const ro = new ResizeObserver(apply)
+    ro.observe(el)
+    return () => {
+      ro.disconnect()
+      root.style.removeProperty('scroll-padding-top')
+    }
+  }, [show])
   return (
-    <div
-      role="status"
-      className="sticky top-2 z-30 mb-6 flex flex-col gap-3 rounded-md border border-silicon-amber/60 bg-slate-deep p-3 shadow-lg sm:flex-row sm:items-center print:hidden"
-    >
-      <p className="flex-1 text-sm text-text-primary">{REPLACE.notice}</p>
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" size="sm" onClick={onKeep} className="bg-stone-teal text-ink-on-accent hover:bg-stone-teal/90">
-          {REPLACE.keep}
-        </Button>
-        <Button type="button" size="sm" variant="outline" onClick={onReplace}>
-          {REPLACE.replace}
-        </Button>
-      </div>
+    <div ref={ref} role="status" aria-live="polite" className="sticky top-0 z-[60] print:hidden">
+      {show && (
+        <div className="border-b border-silicon-amber/60 bg-slate-deep shadow-md">
+          <div className="mx-auto flex max-w-5xl flex-col gap-2 px-4 py-2 sm:flex-row sm:items-center sm:gap-4 sm:px-6 lg:px-8">
+            <p className="flex-1 text-sm leading-snug text-text-primary">{REPLACE.notice}</p>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" size="sm" onClick={onKeep} className="bg-stone-teal text-ink-on-accent hover:bg-stone-teal/90">
+                {REPLACE.keep}
+              </Button>
+              <Button type="button" size="sm" variant="outline" onClick={onReplace}>
+                {REPLACE.replace}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
@@ -232,9 +261,7 @@ export function WorkingMapStarter() {
     lastStage.current = saved?.stage ?? 0
     setStage('intro')
   }
-  const notice = needsReplaceAnswer(session) ? (
-    <ReplaceNotice onReplace={() => dispatch({ type: 'replace-kept' })} onKeep={leaveExample} />
-  ) : null
+  const bar = <ReplaceBar show={needsReplaceAnswer(session)} onReplace={() => dispatch({ type: 'replace-kept' })} onKeep={leaveExample} />
 
   if (stage === 'intro') {
     const hasAnswers = session.loaded && source === 'own' && hasContent({ answers, pencil, swapTicks, stage: 0 })
@@ -257,7 +284,7 @@ export function WorkingMapStarter() {
   if (typeof stage === 'number') {
     return (
       <>
-        {notice && <div className="mx-auto max-w-5xl px-4 pt-6 sm:px-6 lg:px-8">{notice}</div>}
+        {bar}
         <QuestionScreens
           screen={stage}
           answers={answers}
@@ -272,7 +299,7 @@ export function WorkingMapStarter() {
 
   return (
     <>
-      {notice && <div className="mx-auto max-w-5xl px-4 pt-6 sm:px-6 lg:px-8">{notice}</div>}
+      {bar}
       <WorkingMapResultView
         result={result!}
         pencil={pencil}

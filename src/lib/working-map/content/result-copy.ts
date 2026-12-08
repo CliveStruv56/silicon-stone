@@ -128,7 +128,7 @@ export const RESULT_COPY = {
   sheetIntro: 'One row for each AI job you marked. The tool fills in what each job needs and the check a person makes.',
   sheetNone: 'You did not mark any AI jobs, so the sheet is empty. You can go back and mark some.',
   pencilLine: 'Write the tool and switch columns in pencil. The job and what it needs should outlast whichever AI tool you use.',
-  pencilPrivacy: 'What you type here is kept in this browser only, with your answers. It is not sent to us, and the tool does not use it.',
+  pencilPrivacy: 'What you type here is kept in this browser only, with your answers. It is not sent to us, and it does not change your map or job list.',
   colJob: 'Job',
   colStatus: 'Doing now, or would like',
   colWorksOn: 'Works on these things',

@@ -89,7 +89,7 @@ export const Q_QUESTIONS = {
 export const Q_OWN_QUESTION = {
   id: 'own_question',
   label: 'Is there one question of your own you wish you could answer?',
-  help: 'Optional. Up to 200 characters. It is shown back to you exactly as typed, and the tool does not use it.',
+  help: 'Optional. Up to 200 characters. It is shown back to you exactly as typed, and it does not change your map or job list.',
   why: 'Your own question is a good test of the map. On your result, you mark which things it needs.',
   maxLength: 200,
   placeholder: 'For example: which of our sites cost us most to look after?',
