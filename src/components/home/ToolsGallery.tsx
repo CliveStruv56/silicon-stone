@@ -94,7 +94,7 @@ export function ToolsGallery() {
                 From Analysis to Action
               </h2>
               <p className="text-base text-text-muted leading-relaxed">
-                Explore your exposure with four free tools. When you need the
+                Explore your exposure with free tools. When you need the
                 result interpreted or the analysis applied to your organisation,
                 commission the relevant advisory work directly.
               </p>

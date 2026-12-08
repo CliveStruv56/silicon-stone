@@ -212,7 +212,7 @@ export default function PricingPage() {
           id="free"
           eyebrow="Read · Use"
           title="Free, and staying free"
-          intro="The archive and the four tools carry no charge and no paywall. They are how you find out whether the way we read this is worth paying for."
+          intro="The archive and the tools carry no charge and no paywall. They are how you find out whether the way we read this is worth paying for."
         >
           <div>
             {FREE_OFFERINGS.map((offering) => (
