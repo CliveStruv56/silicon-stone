@@ -21,7 +21,7 @@ export const CORE_THINGS: Thing[] = [
     name: 'Supplier',
     plural: 'suppliers',
     meaning: 'Someone you buy from.',
-    details: ['name', 'what they supply', 'how easily replaced'],
+    details: ['name', 'what they supply', 'how hard they are to replace'],
     group: 'who',
     priority: 1,
     source: 'core',

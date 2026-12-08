@@ -100,7 +100,7 @@ export const Q_SUPPLIERS: QuestionCopy<SupplierAnswer> = {
   label: 'If one of your key suppliers stopped tomorrow, how quickly could you replace them?',
   why: 'If you could not, or are not sure, the map adds a note to your Supplier card and highlights the links that depend on suppliers.',
   options: [
-    { id: 'easily', label: 'Easily' },
+    { id: 'easily', label: 'Without much trouble' },
     { id: 'with_effort', label: 'With effort' },
     { id: 'could_not', label: 'We could not' },
     { id: 'not_sure', label: 'Not sure' },
@@ -125,7 +125,7 @@ export const Q_SWITCH: QuestionCopy<SwitchAnswer> = {
   label: 'If your main AI supplier doubled its price or withdrew a product tomorrow, could you switch?',
   why: 'Your answer chooses one short paragraph about how tied you are to one AI supplier. Nothing else feeds it.',
   options: [
-    { id: 'yes_easily', label: 'Yes, easily' },
+    { id: 'yes_easily', label: 'Yes, without much trouble' },
     { id: 'some_effort', label: 'With some effort' },
     { id: 'rely_on_it', label: 'No, we rely on it' },
     { id: 'little_ai', label: 'We use very little AI' },

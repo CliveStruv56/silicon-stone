@@ -7,7 +7,7 @@
  * is added and the new fingerprint is recorded. Content and version move
  * together, or a fact-checked result can no longer be traced to its text.
  */
-export const MAP_PACK_DATE = '2026-12-08c'
+export const MAP_PACK_DATE = '2026-12-08d'
 export const MAP_PACK_VERSION = `Map pack ${MAP_PACK_DATE}`
 
 export const MAP_PACK_CHANGELOG: { version: string; note: string }[] = [
@@ -31,7 +31,11 @@ export const MAP_PACK_CHANGELOG: { version: string; note: string }[] = [
     version: '2026-12-08c',
     note: 'Round five: the opening tile no longer says the visitor’s answers are kept until they clear them (a browser may remove stored data sooner); the privacy page says so in full.',
   },
+  {
+    version: '2026-12-08d',
+    note: 'Round six: Clive ruled on the house banned word "easily". The two answer options read "Without much trouble" and "Yes, without much trouble", the highlighted-links legend says "replace without much trouble", and the Supplier card detail reads "how hard they are to replace". Wording only; answer ids, rules and the saved-answer format are unchanged.',
+  },
 ]
 
 /** sha256 of the pack content (see pack-version.test.ts). Update only together with MAP_PACK_DATE. */
-export const MAP_PACK_FINGERPRINT = 'd58943682bb58a668b6044678fc0bad17b09e64759025b37ccdaf4a69d935f5c'
+export const MAP_PACK_FINGERPRINT = 'ade9f3dd59b7fee0c1f819456d25830f9c3c43b0e8427a8861c44aa468ecef5c'

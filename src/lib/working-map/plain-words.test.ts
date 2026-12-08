@@ -29,8 +29,10 @@ const PLAIN_EXTRAS = [
   'knowledge graph', 'semantic layer', 'object type', 'use case', 'workflow', 'competency question', 'routing table',
   'data owner', 'steward', 'portability', 'model-agnostic', 'agnostic', 'lock-in', 'foundation model', 'attribute',
   'relationship', 'agentic',
-  // House banned word (brand-voice check, 6 December 2026). "easily" waits for Clive's ruling, so only "easy" is held here.
+  // House banned words (brand-voice check, 6 December 2026; Clive ruled on "easily" on 8 December 2026).
   'easy',
+  'easily',
+  'easier',
   // Not plain on the main path: the download is "a text file" (brand-voice check, 6 December 2026).
   'Markdown',
 ]
@@ -68,7 +70,9 @@ collectStrings(PACK_CONTENT, 'content', contentStrings)
 /** Paths whose strings are identifiers or addresses, never read as prose. */
 const isIdentifier = (path: string, s: string) =>
   /\.(id|href|rule)$/.test(path) || /\.(things|crosses|needsThings|trimOrder|questions)\[\d+\]$/.test(path) ||
-  /^\/[a-z0-9/-]*$/.test(s) || /\.jobs\.[\w-]+$/.test(path)
+  /^\/[a-z0-9/-]*$/.test(s) || /\.jobs\.[\w-]+$/.test(path) ||
+  // A worked example's answers are option ids (for example "easily"), saved and compared, never shown; the shown text is the option label.
+  /^content\.examples\.EXAMPLES\[\d+\]\.answers\.\w+(\[\d+\])?$/.test(path)
 
 const sentences = (s: string) =>
   s
@@ -197,6 +201,8 @@ describe('plain words on the main path', () => {
     expect(NAME_RES.some(([, re]) => re.test('Metadata is not a vendor.'))).toBe(false)
     expect(NAME_RES.some(([, re]) => re.test('Load it into Auto Ontology.'))).toBe(true)
     expect(BANNED_RES.some(([, re]) => re.test('It is easy to use.'))).toBe(true)
+    expect(BANNED_RES.some(([, re]) => re.test('You could switch easily.'))).toBe(true)
+    expect(BANNED_RES.some(([, re]) => re.test('Made easier.'))).toBe(true)
     expect(BANNED_RES.some(([, re]) => re.test('Download as Markdown'))).toBe(true)
     expect(RULE_ID_RE.test('Rules that applied: S1, J2')).toBe(true)
     expect(RULE_ID_RE.test('Supplier, Job 1 of 3, A4 paper')).toBe(false)
