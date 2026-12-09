@@ -186,7 +186,7 @@ export default function PrivacyPage() {
               <p className="text-text-muted leading-relaxed mt-3">
                 The site also keeps a few small items in your browser’s own storage. Some are
                 written without you doing anything: a count of your visits and how far you have
-                read in a series. The count decides when we offer to add the site to your home
+                read in a series. The count helps decide when we offer to add the site to your home
                 screen. Others are written only when you act. They hold display choices such as
                 theme and text size, and prompts you have closed or answered. On a phone, the
                 bottom menu notes where you were on a page, so you can return to it. Your Working
