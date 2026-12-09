@@ -81,7 +81,7 @@ export default function PrivacyPage() {
                 </li>
                 <li className="flex items-start gap-2">
                   <span className="text-stone-teal mt-1">-</span>
-                  <span><strong className="text-text-primary">Assessments in progress:</strong> The AI Act Compliance Checker keeps your answers on our server against an anonymous identifier held in a cookie, so a refresh does not lose them. They are deleted 24 hours after you last open or use the Checker, and are not linked to you. The Working Map Starter keeps your answers in your own browser only, so a refresh does not lose them. They are not sent to us. If you make no change to them for {KEPT_ANSWERS_DAYS} days, the tool removes them the next time you open it, before it shows anything. Your browser may also remove them sooner. To clear them sooner, use “Clear my answers” on the opening screen, or “Clear my answers and start again” on the result screen. Clearing this site’s data in your browser settings also removes them. The Supply Chain Mapper, Scenario Modeler and Policy Stress-Test do not save your answers, so a refresh clears them.</span>
+                  <span><strong className="text-text-primary">Assessments in progress:</strong> The AI Act Compliance Checker keeps your answers on our server against an anonymous identifier held in a cookie, so a refresh does not lose them. They are deleted 24 hours after you last open or use the Checker, and are not linked to you. The Working Map Starter keeps your answers in your own browser only, so a refresh does not lose them. They are not sent to us. If you make no change to them for {KEPT_ANSWERS_DAYS} days, the tool removes them the next time you open it, before it shows any of them. Your browser may also remove them sooner. To clear them sooner, use “Clear my answers” on the opening screen, or “Clear my answers and start again” on the result screen. Clearing this site’s data in your browser settings also removes them. The Supply Chain Mapper, Scenario Modeler and Policy Stress-Test do not save your answers, so a refresh clears them.</span>
                 </li>
               </ul>
             </div>
@@ -185,27 +185,30 @@ export default function PrivacyPage() {
               </p>
               <p className="text-text-muted leading-relaxed mt-3">
                 The site also keeps some items in your browser’s own storage. The main ones are
-                described here. Some small items are written without you doing anything: a count
-                of your visits and how far you have read in a series. The count helps decide when
-                we offer to add the site to your home screen. Others are written only when you
-                act. They hold display choices such as theme and text size, and prompts you have
-                closed or answered. On a phone, the bottom menu notes where you were on a page, so
-                you can return to it. Your Working Map Starter answers are kept the same way, as
-                described above. These small items stay in your browser and are not sent to us.
+                described here. Some small items are saved without you doing anything: a count of
+                your visits and how far you have read in a series of articles. The count helps
+                decide when we offer to add the site to your home screen. Others are saved only
+                when you act. They hold display choices such as theme and text size, and prompts
+                you have closed or answered. On a phone, the bottom menu notes where you were on a
+                page, so you can return to it. Your Working Map Starter answers are kept the same
+                way, as described above. These small items stay in your browser and are not sent
+                to us.
               </p>
               <p className="text-text-muted leading-relaxed mt-3">
                 So that the site can open without a connection, your browser also keeps copies of
                 its files and of pages you have visited. This happens automatically. If you save
-                an article to read offline, your browser keeps a copy of it until you remove it
-                from your saved articles. These copies stay in your browser and are not sent to
-                us.
+                an article to read offline, your browser keeps a copy until you remove it from
+                your saved articles. Your browser may also remove it sooner. These copies stay in
+                your browser and are not sent to us.
               </p>
               <p className="text-text-muted leading-relaxed mt-3">
                 If you send a form while offline, such as a newsletter sign-up or a contact
                 message, your browser holds it, including what you typed. When your connection
-                returns, the form is sent to us and your browser deletes its copy. A form still
-                waiting after 24 hours is not sent and is discarded. To remove any of these items
-                sooner, clear this site’s data in your browser settings.
+                returns, your browser sends the form to us and deletes its copy. Some browsers do
+                this only while the site is open, or when you next open it. A form still waiting
+                after 24 hours is never sent, and your browser discards it the next time it tries
+                to send it. To remove anything described in these three paragraphs sooner, clear
+                this site’s data in your browser settings.
               </p>
               <p className="text-text-muted leading-relaxed mt-3">
                 Some articles carry a YouTube video. Nothing is requested from YouTube or Google

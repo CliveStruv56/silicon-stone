@@ -205,10 +205,21 @@ function storage(): Storage | null {
 }
 
 /**
- * Read the kept answers. An expired or unreadable entry is removed first and
- * nothing is returned; an undated one is stamped with `now`.
+ * What this tab last knew of its kept entry: the cleaned content and the date
+ * of its last change. A tab keeps it so that, if another tab removes the
+ * entry (as expired), a later write here cannot put the same answers back
+ * with a new date (fact-check A5, 9 December 2026).
  */
-export function loadSaved(swapCount: number, now: number = Date.now()): SavedState | null {
+export interface KeptDate {
+  key: string
+  changedAt: number
+}
+
+/**
+ * Read the kept answers with their date. An expired or unreadable entry is
+ * removed first and nothing is returned; an undated one is stamped with `now`.
+ */
+export function loadSavedEntry(swapCount: number, now: number = Date.now()): { state: SavedState; changedAt: number } | null {
   try {
     const s = storage()
     if (!s) return null
@@ -225,34 +236,63 @@ export function loadSaved(swapCount: number, now: number = Date.now()): SavedSta
         // Storage full: the entry is still returned for this visit.
       }
     }
-    return outcome.state
+    return { state: outcome.state, changedAt: outcome.changedAt }
   } catch {
     return null
   }
+}
+
+/** Read the kept answers (see `loadSavedEntry`). */
+export function loadSaved(swapCount: number, now: number = Date.now()): SavedState | null {
+  return loadSavedEntry(swapCount, now)?.state ?? null
+}
+
+/** What a tab knows after a read: the entry found, or (when none) what it knew before. */
+export function knownAfterRead(
+  entry: { state: SavedState; changedAt: number } | null,
+  before: KeptDate | null,
+  swapCount: number,
+): KeptDate | null {
+  return entry ? { key: contentKey(entry.state, swapCount), changedAt: entry.changedAt } : before
 }
 
 /**
  * Keep the state. `changedAt` moves to `now` only when the content differs
  * from what is stored (compared cleaned); otherwise the stored date stays,
  * however old. Nothing is written when the text would not change.
+ *
+ * `known` is what this tab last read or wrote. When the stored entry is gone
+ * or different but the content is what this tab knew, the known date is kept,
+ * and if that date is already past the keeping period nothing is written: a
+ * write never puts back answers whose last change is older than the period.
+ * Returns what the tab knows after the call.
  */
-export function writeSaved(state: SavedState, now: number = Date.now()): void {
+export function writeSaved(state: SavedState, now: number = Date.now(), known: KeptDate | null = null): KeptDate | null {
   try {
     const s = storage()
-    if (!s) return
+    if (!s) return known
     if (!hasContent(state)) {
       s.removeItem(STORAGE_KEY)
-      return
+      return null
     }
     const swapCount = state.swapTicks.length
+    const key = contentKey(state, swapCount)
     const previousText = s.getItem(STORAGE_KEY)
     const previous = parseEntry(previousText, swapCount)
-    const sameContent = previous !== null && contentKey(previous.state, swapCount) === contentKey(state, swapCount)
-    const changedAt = sameContent && validDate(previous.changedAt, now) ? previous.changedAt : now
+    const sameContent = previous !== null && contentKey(previous.state, swapCount) === key
+    let changedAt = now
+    if (sameContent && validDate(previous.changedAt, now)) {
+      changedAt = previous.changedAt
+    } else if (!sameContent && known && known.key === key && validDate(known.changedAt, now)) {
+      if (isExpired(known.changedAt, now)) return known
+      changedAt = known.changedAt
+    }
     const text = serialiseSaved(state, changedAt)
     if (text !== previousText) s.setItem(STORAGE_KEY, text)
+    return { key, changedAt }
   } catch {
     // Storage full or blocked: the tool still works for this visit.
+    return known
   }
 }
 

@@ -18,6 +18,12 @@
  * An example changed when nothing is kept becomes 'own' straight away: there
  * is nothing to replace. Leaving an example always puts the kept answers back.
  *
+ * Kept answers can expire, or be cleared in another tab, while a changed
+ * example is open (fact-check F2, 9 December 2026). So 'example-changed'
+ * lasts only while the latest read still finds answers kept: any read that
+ * finds nothing (the next edit, or pressing "Keep my saved answers") makes
+ * the example the visitor's own, as if nothing had been kept to begin with.
+ *
  * Pure: the component reads the browser's storage and passes in what it
  * found (`kept`, `saved`); nothing here touches storage.
  */
@@ -50,6 +56,8 @@ export type SessionAction =
   | { type: 'edit'; edit: Edit; /** True when this browser already holds the visitor's kept answers. */ kept: boolean }
   | { type: 'replace-kept' }
   | { type: 'leave-example'; saved: SavedState | null }
+  /** The visitor pressed "Keep my saved answers"; `saved` is what a read found at that moment. */
+  | { type: 'keep-kept'; saved: SavedState | null }
   | { type: 'clear' }
 
 export const EMPTY_PENCIL: PencilNotes = { jobs: {}, thingKeepers: {} }
@@ -93,20 +101,29 @@ export function sessionReducer(s: Session, action: SessionAction): Session {
       } else {
         next.swapTicks = s.swapTicks.map((v, j) => (j === edit.index ? !v : v))
       }
-      // The only place an example becomes the visitor's own: nothing kept, so nothing to replace.
-      if (s.source === 'example') next.source = action.kept ? 'example-changed' : 'own'
+      // An example becomes the visitor's own only when nothing is kept, so there is nothing to replace.
+      // Re-decided on every edit: kept answers that expired since the last one no longer hold it back.
+      if (s.source !== 'own') next.source = action.kept ? 'example-changed' : 'own'
       return next
     }
     case 'replace-kept':
       return s.source === 'example-changed' ? { ...s, source: 'own' } : s
     case 'leave-example':
       return s.source === 'own' ? s : { ...fromSaved(action.saved), source: 'own', loaded: s.loaded }
+    case 'keep-kept':
+      if (s.source !== 'example-changed') return s
+      // The kept answers are gone (expired, or cleared elsewhere): nothing to go back to, so the example is now theirs.
+      if (!keptAnswers(action.saved)) return { ...s, source: 'own' }
+      return { ...fromSaved(action.saved), source: 'own', loaded: s.loaded }
     case 'clear':
       return { ...s, answers: EMPTY_ANSWERS, pencil: EMPTY_PENCIL, swapTicks: noTicks(), source: 'own' }
   }
 }
 
 /** What to write to the browser right now: the visitor's own answers once storage has been read, otherwise nothing. */
+/** True when a read found the visitor's own answers kept. */
+export const keptAnswers = (saved: SavedState | null): saved is SavedState => Boolean(saved && hasContent(saved))
+
 export function savePlan(s: Session, stage: SavedStage): SavedState | null {
   if (!s.loaded || s.source !== 'own') return null
   return { answers: s.answers, pencil: s.pencil, swapTicks: s.swapTicks, stage }

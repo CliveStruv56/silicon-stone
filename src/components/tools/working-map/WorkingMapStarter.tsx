@@ -28,8 +28,17 @@ import { EXAMPLES as EXAMPLE_CASES } from '@/lib/working-map/content/examples'
 import { DOWNLOAD_FILENAME, EXAMPLES, HERO, METHOD, PRIVACY_LINE, REPLACE, SAVED, TILES } from '@/lib/working-map/content/page-copy'
 import { SCREENS } from '@/lib/working-map/content/questions'
 import { SWAP_TEST } from '@/lib/working-map/content/result-copy'
-import { clearSaved, hasContent, loadSaved, writeSaved, type SavedStage } from '@/lib/working-map/saved-answers'
-import { initialSession, needsReplaceAnswer, savePlan, sessionReducer, type Edit } from '@/lib/working-map/session'
+import {
+  clearSaved,
+  hasContent,
+  knownAfterRead,
+  loadSavedEntry,
+  writeSaved,
+  type KeptDate,
+  type SavedStage,
+  type SavedState,
+} from '@/lib/working-map/saved-answers'
+import { initialSession, keptAnswers, needsReplaceAnswer, savePlan, sessionReducer, type Edit } from '@/lib/working-map/session'
 import { ToolSubscribeCard } from '@/components/tools/ToolSubscribeCard'
 import { SITE_URL } from '@/lib/site'
 import type { Answers, PencilNotes } from '@/lib/working-map/types'
@@ -229,12 +238,20 @@ export function WorkingMapStarter() {
   const [cleared, setCleared] = useState(false)
   /** The last question screen or result, so the intro's "carry on" returns there. */
   const lastStage = useRef<SavedStage>(0)
+  /** What this tab last read or wrote of its kept answers, so a write never brings back expired ones. */
+  const known = useRef<KeptDate | null>(null)
+  /** Read the kept answers now (an expired entry is removed by the read). */
+  const readKept = (): SavedState | null => {
+    const entry = loadSavedEntry(SWAP_TEST.length)
+    known.current = knownAfterRead(entry, known.current, SWAP_TEST.length)
+    return entry?.state ?? null
+  }
 
   const result = useMemo(() => (stage === 'result' ? buildWorkingMap(answers) : null), [stage, answers])
 
   // Read anything this browser kept from an earlier visit, once, after the first render.
   useEffect(() => {
-    const saved = loadSaved(SWAP_TEST.length)
+    const saved = readKept()
     if (saved && hasContent(saved)) {
       lastStage.current = saved.stage
       // Restored, not moved to: the page does not take focus on load.
@@ -251,7 +268,7 @@ export function WorkingMapStarter() {
   // for an example, or for an example that has been changed and not yet agreed to replace the kept answers.
   useEffect(() => {
     const plan = savePlan(session, stage === 'intro' ? lastStage.current : stage)
-    if (plan) writeSaved(plan)
+    if (plan) known.current = writeSaved(plan, Date.now(), known.current)
   }, [session, stage])
 
   // Each new screen starts at the top. When the visitor moved there, focus goes to its start (see FOCUS_MARK).
@@ -263,10 +280,7 @@ export function WorkingMapStarter() {
   }, [stage, arrivals])
 
   /** Is anything of the visitor's already kept in this browser? Read at the moment of the change. */
-  const keptNow = () => {
-    const saved = loadSaved(SWAP_TEST.length)
-    return Boolean(saved && hasContent(saved))
-  }
+  const keptNow = () => keptAnswers(readKept())
   const edit = (e: Edit) => {
     setCleared(false)
     dispatch({ type: 'edit', edit: e, kept: keptNow() })
@@ -277,6 +291,7 @@ export function WorkingMapStarter() {
   const toggleTick = (i: number) => edit({ kind: 'tick', index: i })
   const clearAll = () => {
     clearSaved()
+    known.current = null
     dispatch({ type: 'clear' })
     lastStage.current = 0
     setCleared(true)
@@ -285,12 +300,20 @@ export function WorkingMapStarter() {
 
   /** Leaving a worked example, changed or not: the visitor's own kept answers (if any) come back, untouched. */
   const leaveExample = () => {
-    const saved = loadSaved(SWAP_TEST.length)
+    const saved = readKept()
     dispatch({ type: 'leave-example', saved })
     lastStage.current = saved?.stage ?? 0
     setStage('intro')
   }
-  const bar = <ReplaceBar show={needsReplaceAnswer(session)} onReplace={() => dispatch({ type: 'replace-kept' })} onKeep={leaveExample} />
+  /** "Keep my saved answers": back to them if they are still kept; if they have gone, the example simply becomes the visitor's own. */
+  const keepKept = () => {
+    const saved = readKept()
+    dispatch({ type: 'keep-kept', saved })
+    if (!keptAnswers(saved)) return
+    lastStage.current = saved.stage
+    setStage('intro')
+  }
+  const bar = <ReplaceBar show={needsReplaceAnswer(session)} onReplace={() => dispatch({ type: 'replace-kept' })} onKeep={keepKept} />
 
   if (stage === 'intro') {
     const hasAnswers = session.loaded && source === 'own' && hasContent({ answers, pencil, swapTicks, stage: 0 })
