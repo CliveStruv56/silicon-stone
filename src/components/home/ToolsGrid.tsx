@@ -1,8 +1,9 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, Map as MapIcon } from 'lucide-react'
 import { TOOL_JOURNEYS } from '@/lib/tool-journeys'
+import { LISTING as WORKING_MAP_LISTING, TOOL_PATH as WORKING_MAP_PATH } from '@/lib/working-map/content/page-copy'
 
 /* Preview art is shared with `ToolsGallery` on the home page — same 1600px WebP
  * renders, same intrinsic ratio, so the two listings stay visually consistent
@@ -11,7 +12,20 @@ import { TOOL_JOURNEYS } from '@/lib/tool-journeys'
  * WebP lands and nothing shifts underneath it. */
 const PREVIEW_RATIO = 3168 / 1344
 
-const tools = [
+type ToolCard = {
+  name: string
+  description: string
+  href: string
+  /** The paid route from the tool. A tool with no matching offering has none, rather than a made-up one. */
+  journey?: (typeof TOOL_JOURNEYS)[keyof typeof TOOL_JOURNEYS]
+  /** Preview art. A tool without its illustration yet shows a plain framed icon at the same ratio. */
+  preview?: string
+  previewAlt?: string
+  icon: React.ReactNode
+  color: string
+}
+
+const tools: ToolCard[] = [
   {
     name: 'Compliance Checker',
     description: 'Create a first-pass AI system record, identify likely obligations, and capture missing vendor evidence',
@@ -72,6 +86,14 @@ const tools = [
     ),
     color: 'text-stone-teal',
   },
+  {
+    name: WORKING_MAP_LISTING.name,
+    description: WORKING_MAP_LISTING.description,
+    href: WORKING_MAP_PATH,
+    journey: TOOL_JOURNEYS['working-map-starter'],
+    icon: <MapIcon className="w-6 h-6" strokeWidth={1.5} aria-hidden="true" />,
+    color: 'text-silicon-amber-strong',
+  },
 ]
 
 export function ToolsGrid() {
@@ -93,13 +115,19 @@ export function ToolsGrid() {
                 className="relative mb-4 overflow-hidden rounded-md border border-border-subtle/50 bg-slate-deep/50"
                 style={{ aspectRatio: PREVIEW_RATIO }}
               >
-                <Image
-                  src={tool.preview}
-                  alt={tool.previewAlt}
-                  fill
-                  sizes="(min-width: 1280px) 552px, (min-width: 640px) 46vw, 92vw"
-                  className="object-cover"
-                />
+                {tool.preview ? (
+                  <Image
+                    src={tool.preview}
+                    alt={tool.previewAlt ?? ''}
+                    fill
+                    sizes="(min-width: 1280px) 552px, (min-width: 640px) 46vw, 92vw"
+                    className="object-cover"
+                  />
+                ) : (
+                  <div className={`absolute inset-0 flex items-center justify-center ${tool.color}`} aria-hidden="true">
+                    <MapIcon className="h-16 w-16 opacity-60" strokeWidth={1} />
+                  </div>
+                )}
               </div>
               <p className="text-sm text-text-muted">{tool.description}</p>
               <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-stone-teal">
@@ -107,6 +135,7 @@ export function ToolsGrid() {
               </span>
             </CardContent>
           </Link>
+          {tool.journey && (
           <div className="mx-6 border-t border-border-subtle py-4">
             <Link href={tool.journey.offering.href} className="group block rounded-sm">
               <span className="flex items-center gap-2 text-sm font-medium text-silicon-amber-strong group-hover:underline">
@@ -118,6 +147,7 @@ export function ToolsGrid() {
               </span>
             </Link>
           </div>
+          )}
         </Card>
       ))}
     </div>

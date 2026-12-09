@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { KEPT_ANSWERS_DAYS } from '@/lib/working-map/content/page-copy'
 
 import { Header, Footer } from '@/components/layout'
 import { Badge } from '@/components/ui/badge'
@@ -8,7 +9,7 @@ import { Badge } from '@/components/ui/badge'
  * The one place this page's date is set. Move it only when Clive has approved
  * the changed wording.
  */
-const LAST_UPDATED = 'November 2026'
+const LAST_UPDATED = 'December 2026'
 
 export const metadata: Metadata = {
   title: 'Privacy Policy | Silicon and Stone',
@@ -68,7 +69,7 @@ export default function PrivacyPage() {
                 </li>
                 <li className="flex items-start gap-2">
                   <span className="text-stone-teal mt-1">-</span>
-                  <span><strong className="text-text-primary">Compliance Checker assessments:</strong> The interactive tools at <Link href="/tools" className="text-silicon-amber-strong hover:underline">/tools</Link> can be used without giving us anything. If you ask the AI Act Compliance Checker for a written report, we store the email address you give us, the report it generated, and a record of the consent wording you were shown. Your answers describe an AI system in your organisation, so treat them as commercially sensitive: we hold reports for 30 days and consent records for two years, we do not add the address to any mailing list unless you separately tick to say so, and we do not share either with anyone.</span>
+                  <span><strong className="text-text-primary">Compliance Checker assessments:</strong> The interactive tools at <Link href="/tools" className="text-silicon-amber-strong hover:underline">/tools</Link> can be used without giving us your name or email address. If you ask the AI Act Compliance Checker for a written report, we store the email address you give us, the report it generated, and a record of the consent wording you were shown. Your answers describe an AI system in your organisation, so treat them as commercially sensitive: we hold reports for 30 days and consent records for two years, we do not add the address to any mailing list unless you separately tick to say so, and we do not share either with anyone.</span>
                 </li>
                 <li className="flex items-start gap-2">
                   <span className="text-stone-teal mt-1">-</span>
@@ -80,7 +81,7 @@ export default function PrivacyPage() {
                 </li>
                 <li className="flex items-start gap-2">
                   <span className="text-stone-teal mt-1">-</span>
-                  <span><strong className="text-text-primary">Assessments in progress:</strong> While you are working through a tool, your answers are saved against an anonymous identifier in a cookie so a refresh does not lose them. They expire after 24 hours and are not linked to you.</span>
+                  <span><strong className="text-text-primary">Assessments in progress:</strong> The AI Act Compliance Checker keeps your answers on our server against an anonymous identifier held in a cookie, so a refresh does not lose them. They are deleted 24 hours after you last open or use the Checker, and are not linked to you. The Working Map Starter keeps your answers in your own browser only, so a refresh does not lose them. They are not sent to us. If you make no change to them for {KEPT_ANSWERS_DAYS} days, the tool removes them the next time you open it, before it shows any of them. Your browser may also remove them sooner. To clear them sooner, use “Clear my answers” on the opening screen, or “Clear my answers and start again” on the result screen. Clearing this site’s data in your browser settings also removes them. The Supply Chain Mapper, Scenario Modeler and Policy Stress-Test do not save your answers, so a refresh clears them.</span>
                 </li>
               </ul>
             </div>
@@ -178,9 +179,36 @@ export default function PrivacyPage() {
             <div>
               <h2 className="text-xl font-semibold text-text-primary mb-3">Cookies</h2>
               <p className="text-text-muted leading-relaxed">
-                We use only essential cookies required for the website to function (such as
+                The only cookies we use are essential ones required for the website to function (such as
                 authentication for the admin area). We do not use tracking cookies, advertising
                 cookies, or third-party cookies for analytics.
+              </p>
+              <p className="text-text-muted leading-relaxed mt-3">
+                The site also keeps some items in your browser’s own storage. The main ones are
+                described here. Some small items are saved without you doing anything: a count of
+                your visits and how far you have read in a series of articles. The count helps
+                decide when we offer to add the site to your home screen. Others are saved only
+                when you act. They hold display choices such as theme and text size, and prompts
+                you have closed or answered. On a phone, the bottom menu notes where you were on a
+                page, so you can return to it. Your Working Map Starter answers are kept the same
+                way, as described above. These small items stay in your browser and are not sent
+                to us.
+              </p>
+              <p className="text-text-muted leading-relaxed mt-3">
+                So that the site can open without a connection, your browser also keeps copies of
+                its files and of pages you have visited. This happens automatically. If you save
+                an article to read offline, your browser keeps a copy until you remove it from
+                your saved articles. Your browser may also remove it sooner. These copies stay in
+                your browser and are not sent to us.
+              </p>
+              <p className="text-text-muted leading-relaxed mt-3">
+                If you send a form while offline, such as a newsletter sign-up or a contact
+                message, your browser holds it, including what you typed. When your connection
+                returns, your browser sends the form to us and deletes its copy. Some browsers do
+                this only while the site is open, or when you next open it. A form still waiting
+                after 24 hours is never sent, and your browser discards it the next time it tries
+                to send it. To remove anything described in these three paragraphs sooner, clear
+                this site’s data in your browser settings.
               </p>
               <p className="text-text-muted leading-relaxed mt-3">
                 Some articles carry a YouTube video. Nothing is requested from YouTube or Google

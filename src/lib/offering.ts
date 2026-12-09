@@ -34,6 +34,7 @@
  */
 
 import { WAYMARKPATH_POSITIONING } from './waymarkpath'
+import { TOOL_NAME as WORKING_MAP_TOOL_NAME } from './working-map/content/page-copy'
 
 /**
  * The raw figures, in pounds. Everything displayed anywhere is derived from
@@ -137,11 +138,11 @@ export const FREE_OFFERINGS: Offering[] = [
   },
   {
     id: 'tools',
-    name: 'The four interactive tools',
+    name: 'The interactive tools',
     price: 'Free',
     priceNote: 'no email needed to see results',
     summary:
-      'Compliance Checker, Supply Chain Mapper, Scenario Modeler and Policy Stress-Test — the analysis turned into a result about you.',
+      `Compliance Checker, Supply Chain Mapper, Scenario Modeler, Policy Stress-Test and ${WORKING_MAP_TOOL_NAME}. Each gives you a result about your own situation.`,
     href: '/tools',
     terms: ['Results appear on screen with no email. Email is asked for only if you want the Compliance Checker’s written report, or a printable brief from the Supply Chain Mapper or Policy Stress-Test.'],
   },

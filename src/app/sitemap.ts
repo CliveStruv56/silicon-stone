@@ -69,6 +69,7 @@ const STATIC_ROUTES: Array<{
   { path: '/tools/policy-stress-test', changeFrequency: 'monthly', priority: 0.5 },
   { path: '/tools/scenario-modeler', changeFrequency: 'monthly', priority: 0.5 },
   { path: '/tools/supply-chain-mapper', changeFrequency: 'monthly', priority: 0.5 },
+  { path: '/tools/working-map-starter', changeFrequency: 'monthly', priority: 0.5 },
   { path: '/waymarkpath', changeFrequency: 'monthly', priority: 0.5 },
   { path: '/privacy', changeFrequency: 'yearly', priority: 0.3 },
   { path: '/terms', changeFrequency: 'yearly', priority: 0.3 },

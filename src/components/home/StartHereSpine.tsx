@@ -30,7 +30,7 @@ const rungs: Rung[] = [
   {
     marker: 'Free',
     title: 'Use',
-    body: 'Apply it to your own situation. Four interactive tools that turn the analysis into a result about you.',
+    body: 'Apply it to your own situation. Interactive tools that turn the analysis into a result about you.',
     cta: 'Open the Tools',
     href: '/tools',
     tone: 'free',

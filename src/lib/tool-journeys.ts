@@ -1,4 +1,5 @@
 import { offeringById } from './offering'
+import { PAID_ROUTE as WORKING_MAP_ROUTE } from './working-map/content/page-copy'
 
 /** The paid route from each free tool, shared by discovery and follow-on links. */
 export const TOOL_JOURNEYS = {
@@ -21,5 +22,13 @@ export const TOOL_JOURNEYS = {
     offering: offeringById('regulatory-friction'),
     actionLabel: 'Resolve friction across your operations',
     intro: 'Where do EU and US requirements create costs or delays in your operations? Commission a conflict map and a prioritised roadmap, with resolution costs, timing and owners.',
+  },
+  // Clive, 6 December 2026: the Working Map Starter leads to the Advisory Briefing.
+  // Its words live in the tool's content pack, so they are fingerprinted and plain-words checked with the rest.
+  'working-map-starter': {
+    offering: offeringById('advisory-briefing'),
+    actionLabel: WORKING_MAP_ROUTE.actionLabel,
+    // Nothing renders a journey's intro today; it reuses the band's already-checked wording rather than a second string.
+    intro: WORKING_MAP_ROUTE.bandIntro,
   },
 } as const

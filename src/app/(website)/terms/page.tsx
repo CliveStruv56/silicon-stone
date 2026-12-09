@@ -24,7 +24,7 @@ export default function TermsPage() {
             <h1 className="text-4xl font-bold text-text-primary sm:text-5xl mb-4">
               Terms of Service
             </h1>
-            <p className="text-text-muted">Last updated: September 2026</p>
+            <p className="text-text-muted">Last updated: December 2026</p>
           </div>
         </section>
 
@@ -217,7 +217,7 @@ export default function TermsPage() {
               <h2 className="text-xl font-semibold text-text-primary mb-3">Interactive Tools</h2>
               <p className="text-text-muted leading-relaxed">
                 The interactive tools on this website (Compliance Checker, Supply Chain Mapper,
-                Scenario Modeler, Policy Stress-Test) are provided for general informational
+                Scenario Modeler, Policy Stress-Test and Working Map Starter) are provided for general informational
                 purposes. Results are indicative and should not be treated as definitive
                 assessments. They are designed to prompt further investigation, not to replace it.
               </p>
