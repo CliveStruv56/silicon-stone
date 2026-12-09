@@ -367,6 +367,49 @@ export const article = defineType({
     }),
     defineField({
       group: 'content',
+      name: 'corrections',
+      title: 'Corrections',
+      description:
+        'Add an entry here whenever a published fact is corrected. The newest note shows in italics under the headline with its date, older ones sit in a "Correction history" list, the article appears on /corrections, and the date feeds dateModified in structured data. Never delete an entry: the history is the point.',
+      type: 'array',
+      of: [
+        defineArrayMember({
+          type: 'object',
+          name: 'correction',
+          title: 'Correction',
+          fields: [
+            defineField({
+              name: 'date',
+              title: 'Date of correction',
+              type: 'datetime',
+              initialValue: () => new Date().toISOString(),
+              validation: (rule) => rule.required(),
+            }),
+            defineField({
+              name: 'note',
+              title: 'Correction note',
+              description:
+                'Reader-facing, one or two plain sentences: what was wrong and what it now says. Shown in italics under the headline.',
+              type: 'text',
+              rows: 3,
+              validation: (rule) => rule.required().max(400).warning('Keep the note to one or two sentences'),
+            }),
+            defineField({
+              name: 'summary',
+              title: 'What changed (optional)',
+              description: 'Optional short line for the Correction history list, e.g. "Figure in paragraph 4".',
+              type: 'string',
+              validation: (rule) => rule.max(160),
+            }),
+          ],
+          preview: {
+            select: { title: 'note', subtitle: 'date' },
+          },
+        }),
+      ],
+    }),
+    defineField({
+      group: 'content',
       name: 'excerpt',
       title: 'Excerpt',
       description: 'Short summary for cards and SEO (max 200 characters)',

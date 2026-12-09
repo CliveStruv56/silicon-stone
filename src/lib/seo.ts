@@ -1,6 +1,7 @@
 import { SITE_URL, absoluteUrl } from '@/lib/site'
 import type { GlossaryTerm } from '@/lib/glossary'
 import { gbp, type Offering } from '@/lib/offering'
+import { latestIso, usableCorrections } from '@/lib/corrections'
 import { isoDuration, youTubeEmbedUrl, youTubeThumbnailUrl, youTubeWatchUrl } from '@/lib/youtube'
 
 /**
@@ -29,6 +30,8 @@ export type SchemaArticle = {
   }> | null
   /** The reading path this article is a part of, when it is part of one. */
   series?: { title: string; slug: string } | null
+  /** Published corrections, any order. Each becomes a schema.org CorrectionComment. */
+  corrections?: Array<{ date?: string | null; note?: string | null }> | null
 }
 
 /** Strip markdown noise and clamp to a clean meta-description sentence. */
@@ -75,6 +78,7 @@ export function buildArticleSchema(a: SchemaArticle) {
   const url = absoluteUrl(`/analysis/${a.slug}`)
   // Current-affairs "signal" pieces are NewsArticle; everything else Article.
   const type = a.contentType === 'signal' ? 'NewsArticle' : 'Article'
+  const corrections = usableCorrections(a.corrections)
 
   return {
     '@context': 'https://schema.org',
@@ -83,7 +87,16 @@ export function buildArticleSchema(a: SchemaArticle) {
     ...(a.description ? { description: a.description } : {}),
     ...(a.imageUrl ? { image: [a.imageUrl] } : {}),
     ...(a.publishedAt ? { datePublished: a.publishedAt } : {}),
-    dateModified: a._updatedAt || a.publishedAt || undefined,
+    dateModified: latestIso(a._updatedAt, a.publishedAt, ...corrections.map((c) => c.date)) || undefined,
+    ...(corrections.length
+      ? {
+          correction: corrections.map((c) => ({
+            '@type': 'CorrectionComment',
+            datePublished: c.date,
+            text: c.note,
+          })),
+        }
+      : {}),
     ...(a.author?.name
       ? {
           author: {
