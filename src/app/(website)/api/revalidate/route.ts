@@ -1,6 +1,6 @@
 import { type NextRequest, NextResponse } from 'next/server'
-import { revalidatePath, revalidateTag } from 'next/cache'
 import { parseBody } from 'next-sanity/webhook'
+import { invalidatePublicContent } from '@/lib/revalidate-public-content'
 
 const MAX_REVALIDATE_BODY_BYTES = 50_000
 
@@ -24,38 +24,20 @@ export async function POST(req: NextRequest) {
             return new Response('Bad Request', { status: 400 })
         }
 
-        // Invalidate cached content surfaces. revalidateTag covers any
-        // sanityFetch results tagged 'sanity'; revalidatePath covers the
-        // statically-cached list/detail routes regardless of tagging.
-        //
-        // The _type branch matters: this used to treat ANY slug in the body as
-        // an article slug, which was harmless while only articles fired the
-        // webhook but would have revalidated /analysis/<series-slug> — a path
-        // that does not exist — the moment one did not.
-        //
-        // NOTE: **nothing calls this route today.** The Sanity plan includes two
+        // NOTE: **no webhook calls this route.** The Sanity plan includes two
         // webhooks and both are spoken for (vectorize, on-publish); creating a
-        // third returns 400. Established 2026-09-04 — before that, LAUNCH.md
-        // said the filter was the obstacle, which was wrong: there is no
-        // webhook to filter.
+        // third returns 400 (established 2026-09-04).
         //
-        // Cache invalidation happens instead through the Live Content API —
-        // <SanityLive /> in the website layout, revalidating the sync tags that
-        // every `sanityFetch` result carries. This route stays because it is
-        // correct and costs nothing, and because widening `on-publish`'s filter
-        // to fire it is the cheap path if publish-time invalidation is ever
-        // wanted. See LAUNCH.md.
-        revalidateTag('sanity')
-        revalidatePath('/')
-        revalidatePath('/intelligence')
-        if (body._type === 'series') {
-            revalidatePath('/intelligence/series')
-            if (body.slug?.current) {
-                revalidatePath(`/intelligence/series/${body.slug.current}`)
-            }
-        } else if (body.slug?.current) {
-            revalidatePath(`/analysis/${body.slug.current}`)
-        }
+        // Publish-time invalidation therefore happens in /api/on-publish, which
+        // calls the same helper on every delivery (since 2026-12-09). Before
+        // that, the only invalidation was <SanityLive /> in the website layout,
+        // which frees tags only for events a connected browser receives — so a
+        // publish made with no public page open stayed stale indefinitely.
+        //
+        // This route stays because it is signature-verified, costs nothing,
+        // and shares the helper, so it cannot drift from on-publish: if the plan
+        // ever gains a slot, pointing a webhook here needs no code change.
+        invalidatePublicContent({ _type: body._type, slug: body.slug?.current })
 
         return NextResponse.json({
             status: 200,
