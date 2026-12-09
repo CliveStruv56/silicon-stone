@@ -13,11 +13,12 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { EXAMPLES } from './content/examples'
 import { SWAP_TEST } from './content/result-copy'
-import { STORAGE_KEY, loadSaved, writeSaved, clearSaved, hasContent, type SavedState } from './saved-answers'
+import { STORAGE_KEY, loadSaved, writeSaved, writeStage, clearSaved, hasContent, type SavedState } from './saved-answers'
 import {
   initialSession,
   needsReplaceAnswer,
   savePlan,
+  saveStep,
   sessionReducer,
   type Session,
   type SessionAction,
@@ -68,12 +69,17 @@ const keptAnswers: SavedState = {
 function page() {
   let s = initialSession()
   let stage: SavedState['stage'] = 'result'
+  let savedChanges = 0
   const run = (a: SessionAction) => {
     // As the page does: the screen follows what was read back.
     if ((a.type === 'loaded' || a.type === 'leave-example') && a.saved) stage = a.saved.stage
     s = sessionReducer(s, a)
-    const plan = savePlan(s, stage)
-    if (plan) writeSaved(plan)
+    // As the page does (`saveStep`): a real change writes the content, anything else only the screen.
+    const step = saveStep(s, stage, savedChanges)
+    if (step?.kind === 'content') {
+      writeSaved(step.plan)
+      savedChanges = s.changes
+    } else if (step) writeStage(step.plan)
     return s
   }
   return {

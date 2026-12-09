@@ -296,6 +296,33 @@ export function writeSaved(state: SavedState, now: number = Date.now(), known: K
   }
 }
 
+/**
+ * A screen move: record the screen reached, and nothing else. Writes only when
+ * the stored entry holds exactly these answers (compared cleaned) and is not
+ * past the keeping period; the date is left as it is. Never creates, restores,
+ * replaces or removes an entry (fact-check F6, 9 December 2026).
+ */
+export function writeStage(state: SavedState, now: number = Date.now()): void {
+  try {
+    const s = storage()
+    if (!s) return
+    const swapCount = state.swapTicks.length
+    const previousText = s.getItem(STORAGE_KEY)
+    const previous = parseEntry(previousText, swapCount)
+    if (!previous || !hasContent(state)) return
+    if (contentKey(previous.state, swapCount) !== contentKey(state, swapCount)) return
+    const dated = validDate(previous.changedAt, now)
+    if (dated && isExpired(previous.changedAt as number, now)) return
+    const text = serialiseSaved(
+      { ...previous.state, stage: state.stage },
+      typeof previous.changedAt === 'number' ? previous.changedAt : undefined,
+    )
+    if (text !== previousText) s.setItem(STORAGE_KEY, text)
+  } catch {
+    // Storage full or blocked: the tool still works for this visit.
+  }
+}
+
 export function clearSaved(): void {
   try {
     storage()?.removeItem(STORAGE_KEY)

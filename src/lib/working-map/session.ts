@@ -24,6 +24,14 @@
  * finds nothing (the next edit, or pressing "Keep my saved answers") makes
  * the example the visitor's own, as if nothing had been kept to begin with.
  *
+ * Only a real change writes the content (fact-check F6, 9 December 2026).
+ * `changes` counts the visitor's own changes to their answers, notes and
+ * ticks in this tab (and their agreeing to make a changed example their
+ * own). The page writes the content only when it has moved since the last
+ * write; a screen move alone may only update the screen recorded on an entry
+ * that already holds exactly this tab's answers (`writeStage`), so it never
+ * creates, restores, replaces or removes the entry another tab left.
+ *
  * Pure: the component reads the browser's storage and passes in what it
  * found (`kept`, `saved`); nothing here touches storage.
  */
@@ -41,6 +49,8 @@ export interface Session {
   source: Source
   /** The browser's storage has been read once. Nothing is written before that. */
   loaded: boolean
+  /** How many real changes this tab has made to the visitor's own answers (see above). */
+  changes: number
 }
 
 export type AnswersPatch = Partial<Answers> | ((current: Answers) => Partial<Answers>)
@@ -69,6 +79,7 @@ export const initialSession = (): Session => ({
   swapTicks: noTicks(),
   source: 'own',
   loaded: false,
+  changes: 0,
 })
 
 const fromSaved = (saved: SavedState | null) => ({
@@ -81,7 +92,7 @@ export function sessionReducer(s: Session, action: SessionAction): Session {
   switch (action.type) {
     case 'loaded':
       return action.saved && hasContent(action.saved)
-        ? { ...fromSaved(action.saved), source: 'own', loaded: true }
+        ? { ...fromSaved(action.saved), source: 'own', loaded: true, changes: s.changes }
         : { ...s, loaded: true }
     case 'open-example':
       return {
@@ -90,6 +101,7 @@ export function sessionReducer(s: Session, action: SessionAction): Session {
         swapTicks: noTicks(),
         source: 'example',
         loaded: s.loaded,
+        changes: s.changes,
       }
     case 'edit': {
       const { edit } = action
@@ -104,17 +116,18 @@ export function sessionReducer(s: Session, action: SessionAction): Session {
       // An example becomes the visitor's own only when nothing is kept, so there is nothing to replace.
       // Re-decided on every edit: kept answers that expired since the last one no longer hold it back.
       if (s.source !== 'own') next.source = action.kept ? 'example-changed' : 'own'
+      if (next.source === 'own') next.changes = s.changes + 1
       return next
     }
     case 'replace-kept':
-      return s.source === 'example-changed' ? { ...s, source: 'own' } : s
+      return s.source === 'example-changed' ? { ...s, source: 'own', changes: s.changes + 1 } : s
     case 'leave-example':
-      return s.source === 'own' ? s : { ...fromSaved(action.saved), source: 'own', loaded: s.loaded }
+      return s.source === 'own' ? s : { ...fromSaved(action.saved), source: 'own', loaded: s.loaded, changes: s.changes }
     case 'keep-kept':
       if (s.source !== 'example-changed') return s
       // The kept answers are gone (expired, or cleared elsewhere): nothing to go back to, so the example is now theirs.
-      if (!keptAnswers(action.saved)) return { ...s, source: 'own' }
-      return { ...fromSaved(action.saved), source: 'own', loaded: s.loaded }
+      if (!keptAnswers(action.saved)) return { ...s, source: 'own', changes: s.changes + 1 }
+      return { ...fromSaved(action.saved), source: 'own', loaded: s.loaded, changes: s.changes }
     case 'clear':
       return { ...s, answers: EMPTY_ANSWERS, pencil: EMPTY_PENCIL, swapTicks: noTicks(), source: 'own' }
   }
@@ -127,6 +140,23 @@ export const keptAnswers = (saved: SavedState | null): saved is SavedState => Bo
 export function savePlan(s: Session, stage: SavedStage): SavedState | null {
   if (!s.loaded || s.source !== 'own') return null
   return { answers: s.answers, pencil: s.pencil, swapTicks: s.swapTicks, stage }
+}
+
+/**
+ * How the page saves after a session or screen update: 'content' when this tab
+ * has made a real change since its last content write (`savedChanges`), so the
+ * entry is written or removed; otherwise 'stage', which only updates the screen
+ * on an entry already holding exactly these answers; null when nothing may be
+ * written at all (see `savePlan`).
+ */
+export function saveStep(
+  s: Session,
+  stage: SavedStage,
+  savedChanges: number,
+): { kind: 'content' | 'stage'; plan: SavedState } | null {
+  const plan = savePlan(s, stage)
+  if (!plan) return null
+  return { kind: s.changes !== savedChanges ? 'content' : 'stage', plan }
 }
 
 /** True while the page must ask before anything is saved. */

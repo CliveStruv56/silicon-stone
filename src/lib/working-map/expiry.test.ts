@@ -36,11 +36,12 @@ import {
   readEntry,
   serialiseSaved,
   writeSaved,
+  writeStage,
   type KeptDate,
   type SavedStage,
   type SavedState,
 } from './saved-answers'
-import { initialSession, keptAnswers, needsReplaceAnswer, savePlan, sessionReducer, type SessionAction } from './session'
+import { initialSession, keptAnswers, needsReplaceAnswer, saveStep, sessionReducer, type SessionAction } from './session'
 
 const N = SWAP_TEST.length
 const DAY = 24 * 60 * 60 * 1000
@@ -102,9 +103,16 @@ function page(clock: { now: number }) {
     known = knownAfterRead(entry, known, N)
     return entry?.state ?? null
   }
+  let savedChanges = 0
+  let lastStage: SavedStage = 0
+  /** As WorkingMapStarter's save effect: a real change writes the content, a screen move only the screen. */
   const save = () => {
-    const plan = savePlan(s, stage === 'intro' ? 0 : stage)
-    if (plan) known = writeSaved(plan, clock.now, known)
+    if (stage !== 'intro') lastStage = stage
+    const step = saveStep(s, stage === 'intro' ? lastStage : stage, savedChanges)
+    if (!step) return
+    if (step.kind === 'stage') return writeStage(step.plan, clock.now)
+    known = writeSaved(step.plan, clock.now, known)
+    savedChanges = s.changes
   }
   const run = (a: SessionAction) => {
     if ((a.type === 'loaded' || a.type === 'leave-example') && a.saved && hasContent(a.saved)) stage = a.saved.stage
@@ -119,7 +127,7 @@ function page(clock: { now: number }) {
       return stage
     },
     mount: () => run({ type: 'loaded', saved: read() }),
-    goTo: (next: SavedStage) => {
+    goTo: (next: SavedStage | 'intro') => {
       stage = next
       save()
     },
@@ -138,6 +146,8 @@ function page(clock: { now: number }) {
     clear: () => {
       clearSaved()
       known = null
+      lastStage = 0
+      stage = 'intro'
       run({ type: 'clear' })
     },
   }
@@ -465,7 +475,7 @@ describe('6. answers removed during a visit stay removed (fact-check F2 and A5, 
     expect(storedDate()).toBe(clock.now)
   })
 
-  it('A5: answers another tab removed while still in date are written back with their old date, not today’s', () => {
+  it('A5 (superseded by F6): answers another tab removed while still in date are not written back by a screen move', () => {
     const changed = T0 - 5 * DAY
     seedDated(changed)
     const clock = { now: T0 }
@@ -474,7 +484,7 @@ describe('6. answers removed during a visit stay removed (fact-check F2 and A5, 
     store.removeItem(STORAGE_KEY)
     clock.now += 60 * 1000
     tabA.goTo(2)
-    expect(storedDate()).toBe(changed)
+    expect(raw()).toBeNull()
   })
 
   it('A5: the same at the level of writeSaved, with a set clock', () => {
@@ -488,5 +498,152 @@ describe('6. answers removed during a visit stay removed (fact-check F2 and A5, 
     // Without what the tab knew, the same write would create a new entry dated now.
     writeSaved(kept, T0 + 21 * 1000)
     expect(storedDate()).toBe(T0 + 21 * 1000)
+  })
+})
+
+describe('7. a screen move alone never creates, restores, replaces or removes the kept entry (fact-check F6, 9 December 2026)', () => {
+  const other: SavedState = { ...kept, answers: { ...kept.answers, ownQuestion: 'Tab B’s own question' }, stage: 0 }
+
+  it('F6 (1): "Clear my answers" in tab B stays cleared when tab A moves screen, to the result and back', () => {
+    seedDated(T0 - 5 * DAY)
+    const clock = { now: T0 }
+    const tabA = page(clock)
+    tabA.mount()
+    const tabB = page(clock)
+    tabB.mount()
+    tabB.goTo('intro')
+    tabB.clear()
+    expect(raw()).toBeNull()
+    clock.now += 1000
+    tabA.goTo(2)
+    tabA.goTo('result')
+    tabA.goTo('intro')
+    tabA.goTo(1)
+    expect(raw()).toBeNull()
+    // Tab B, refreshed, still finds nothing.
+    page(clock).mount()
+    expect(raw()).toBeNull()
+  })
+
+  it('F6 (1) neighbour: a real change in tab A after that saves what tab A shows, dated by the change', () => {
+    seedDated(T0 - 5 * DAY)
+    const clock = { now: T0 }
+    const tabA = page(clock)
+    tabA.mount()
+    page(clock).clear()
+    clock.now += 1000
+    tabA.goTo(2)
+    tabA.edit({ kind: 'tick', index: 2 })
+    const stored = loadSaved(N, clock.now)!
+    expect(stored.answers).toEqual(kept.answers)
+    expect(stored.swapTicks[2]).toBe(true)
+    expect(stored.stage).toBe(2)
+    expect(storedDate()).toBe(clock.now)
+  })
+
+  it('F6 (2): a tab opened before anything was kept does not remove the other tab’s answers when it starts', () => {
+    const clock = { now: T0 }
+    const tabB = page(clock)
+    tabB.mount()
+    const tabA = page(clock)
+    tabA.mount()
+    tabA.goTo(0)
+    tabA.edit({ kind: 'answers', patch: { sector: 'field_service' } })
+    tabA.goTo(1)
+    tabA.edit({ kind: 'answers', patch: { ownQuestion: 'Tab A’s question' } })
+    const before = raw()
+    expect(before).not.toBeNull()
+    tabB.goTo(0)
+    tabB.goTo(1)
+    tabB.goTo('intro')
+    expect(raw()).toBe(before)
+    // Tab A refreshed: its answers and screen come back.
+    clock.now += 1000
+    const refreshed = page(clock)
+    refreshed.mount()
+    expect(refreshed.s.answers.ownQuestion).toBe('Tab A’s question')
+    expect(refreshed.stage).toBe(1)
+  })
+
+  it('F6: a screen move does not replace another tab’s different answers, and does not move their screen', () => {
+    seedDated(T0 - DAY, other)
+    const clock = { now: T0 }
+    const tabA = page(clock)
+    seedDated(T0 - 2 * DAY)
+    tabA.mount()
+    seedDated(T0 - DAY, other)
+    const before = raw()
+    tabA.goTo(3)
+    tabA.goTo('result')
+    expect(raw()).toBe(before)
+  })
+
+  it('F6: a changed example when another tab clears: the notice stays until the next press, then the example is the visitor’s own', () => {
+    seedDated(T0 - 5 * DAY)
+    const clock = { now: T0 }
+    const tabA = page(clock)
+    tabA.mount()
+    tabA.openExample(0)
+    tabA.edit({ kind: 'tick', index: 0 })
+    expect(needsReplaceAnswer(tabA.s)).toBe(true)
+    page(clock).clear()
+    // Nothing in this tab has read storage since, so the notice is still up (advisory, unchanged).
+    expect(needsReplaceAnswer(tabA.s)).toBe(true)
+    expect(raw()).toBeNull()
+    clock.now += 1000
+    tabA.edit({ kind: 'tick', index: 1 })
+    expect(needsReplaceAnswer(tabA.s)).toBe(false)
+    expect(loadSaved(N, clock.now)!.answers.sector).toBe(EXAMPLES[0].answers.sector)
+    expect(storedDate()).toBe(clock.now)
+  })
+
+  it('first visit: Start alone writes nothing, so a refresh before the first answer shows the intro, as before', () => {
+    const clock = { now: T0 }
+    const p = page(clock)
+    p.mount()
+    p.goTo(0)
+    expect(raw()).toBeNull()
+    expect(store.writes).toBe(0)
+    p.edit({ kind: 'answers', patch: { sector: 'field_service' } })
+    expect(storedDate()).toBe(T0)
+    expect(loadSaved(N, T0)!.stage).toBe(0)
+  })
+
+  it('one tab: each screen move records the screen (date unchanged), and a refresh restores it, the result included', () => {
+    const clock = { now: T0 }
+    const p = page(clock)
+    p.mount()
+    p.goTo(0)
+    p.edit({ kind: 'answers', patch: { sector: 'field_service', ownQuestion: 'Mine' } })
+    for (const where of [1, 2, 'result', 0, 'result'] as SavedStage[]) {
+      clock.now += 60 * 1000
+      p.goTo(where)
+      expect(loadSaved(N, clock.now)!.stage).toBe(where)
+      expect(storedDate()).toBe(T0)
+      const refreshed = page(clock)
+      refreshed.mount()
+      expect(refreshed.stage).toBe(where)
+      expect(refreshed.s.answers.ownQuestion).toBe('Mine')
+    }
+    // From the intro, the screen kept is the last one reached.
+    p.goTo('intro')
+    expect(loadSaved(N, clock.now)!.stage).toBe('result')
+  })
+
+  it('writeStage alone: never creates, replaces or removes; updates only the screen of an identical entry', () => {
+    writeStage({ ...kept, stage: 2 }, T0)
+    expect(raw()).toBeNull()
+    seedDated(T0 - DAY, other)
+    const before = raw()
+    writeStage({ ...kept, stage: 2 }, T0)
+    expect(raw()).toBe(before)
+    seedDated(T0 - DAY)
+    writeStage({ ...kept, stage: 'result' }, T0)
+    expect(loadSaved(N, T0)!.stage).toBe('result')
+    expect(storedDate()).toBe(T0 - DAY)
+    seedDated(T0 - KEPT_ANSWERS_MS - 1000)
+    const expired = raw()
+    writeStage({ ...kept, stage: 3 }, T0)
+    expect(raw()).toBe(expired)
   })
 })

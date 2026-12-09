@@ -34,11 +34,12 @@ import {
   knownAfterRead,
   loadSavedEntry,
   writeSaved,
+  writeStage,
   type KeptDate,
   type SavedStage,
   type SavedState,
 } from '@/lib/working-map/saved-answers'
-import { initialSession, keptAnswers, needsReplaceAnswer, savePlan, sessionReducer, type Edit } from '@/lib/working-map/session'
+import { initialSession, keptAnswers, needsReplaceAnswer, saveStep, sessionReducer, type Edit } from '@/lib/working-map/session'
 import { ToolSubscribeCard } from '@/components/tools/ToolSubscribeCard'
 import { SITE_URL } from '@/lib/site'
 import type { Answers, PencilNotes } from '@/lib/working-map/types'
@@ -266,9 +267,15 @@ export function WorkingMapStarter() {
 
   // Keep the visitor's own answers in this browser. `savePlan` says nothing to write before the first read,
   // for an example, or for an example that has been changed and not yet agreed to replace the kept answers.
+  // Only a real change in this tab writes the content; a screen move only updates the screen on an entry that
+  // already holds exactly these answers, so it never brings back or removes what another tab cleared or wrote.
+  const savedChanges = useRef(0)
   useEffect(() => {
-    const plan = savePlan(session, stage === 'intro' ? lastStage.current : stage)
-    if (plan) known.current = writeSaved(plan, Date.now(), known.current)
+    const step = saveStep(session, stage === 'intro' ? lastStage.current : stage, savedChanges.current)
+    if (!step) return
+    if (step.kind === 'stage') return writeStage(step.plan)
+    known.current = writeSaved(step.plan, Date.now(), known.current)
+    savedChanges.current = session.changes
   }, [session, stage])
 
   // Each new screen starts at the top. When the visitor moved there, focus goes to its start (see FOCUS_MARK).
