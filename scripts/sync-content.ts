@@ -18,7 +18,8 @@ import * as fs from 'fs'
 import * as path from 'path'
 import * as crypto from 'crypto'
 import * as dotenv from 'dotenv'
-import { markdownToPortableText } from '../src/lib/markdown-to-portable-text'
+import { extractAuthoringFurniture, markdownToPortableText } from '../src/lib/markdown-to-portable-text'
+import { assertNoScaffolding } from '../src/lib/article-scaffolding'
 
 // Load environment variables from .env.local
 dotenv.config({ path: path.join(process.cwd(), '.env.local') })
@@ -60,6 +61,8 @@ interface SanityArticle {
   title: string
   slug: { _type: 'slug'; current: string }
   excerpt: string
+  subjectLine?: string
+  previewText?: string
   body: unknown[]
   publishedAt: string
   contentType: 'deepdive' | 'signal' | 'guide'
@@ -98,12 +101,18 @@ function parseMarkdownFile(filePath: string): ParsedArticle | null {
   const filename = path.basename(filePath, '.md')
   const lines = content.split('\n')
 
-  // Extract title (first line starting with #)
-  let title = ''
-  for (let i = 0; i < lines.length; i++) {
-    if (lines[i].startsWith('# ')) {
-      title = lines[i].replace(/^#\s*/, '').trim()
-      break
+  // Title, subject line and preview text: front matter since 28 November 2026,
+  // or the legacy `# Title` / `**Subject Line:**` / `**Preview Text:**` lines.
+  // extractAuthoringFurniture reads both and returns a body with none of them,
+  // wherever they sat.
+  const front = extractAuthoringFurniture(content)
+  let title = front.title || ''
+  if (!title) {
+    for (let i = 0; i < lines.length; i++) {
+      if (lines[i].startsWith('# ')) {
+        title = lines[i].replace(/^#\s*/, '').trim()
+        break
+      }
     }
   }
 
@@ -112,39 +121,16 @@ function parseMarkdownFile(filePath: string): ParsedArticle | null {
     return null
   }
 
-  // Extract Subject Line
-  let subjectLine = ''
-  for (const line of lines) {
-    const match = line.match(/^\*\*Subject Line:\*\*\s*(.+)/)
-    if (match) {
-      subjectLine = match[1].trim()
-      break
-    }
-  }
-
-  // Extract Preview Text
-  let previewText = ''
-  for (const line of lines) {
-    const match = line.match(/^\*\*Preview Text:\*\*\s*(.+)/)
-    if (match) {
-      previewText = match[1].trim()
-      break
-    }
-  }
-
-  // Extract body (everything after "## Article")
-  let body = ''
-  let inArticle = false
-  for (const line of lines) {
-    if (line.trim() === '## Article') {
-      inArticle = true
-      continue
-    }
-    if (inArticle) {
-      body += line + '\n'
-    }
-  }
-  body = body.trim()
+  // A legacy file's body is everything after its "## Article" heading, so any
+  // other header lines above it (persona, word count) stay out as before. A
+  // front-matter file has no such heading: its body is everything after the
+  // front matter. Either way the furniture strip runs over the result.
+  const articleAt = lines.findIndex((line) => line.trim() === '## Article')
+  const rawBody = articleAt === -1 ? content : lines.slice(articleAt + 1).join('\n')
+  const furniture = extractAuthoringFurniture(rawBody, title)
+  const subjectLine = front.subjectLine || furniture.subjectLine || ''
+  const previewText = front.previewText || furniture.previewText || ''
+  const body = furniture.body.trim()
 
   // Generate slug from filename or title
   let slug = filename
@@ -234,6 +220,8 @@ async function syncArticle(article: ParsedArticle): Promise<{ action: string; id
     title: article.title,
     slug: { _type: 'slug', current: article.slug },
     excerpt: article.subjectLine || article.previewText,
+    subjectLine: article.subjectLine || undefined,
+    previewText: article.previewText || undefined,
     body: portableText,
     // No publishedAt. Setting it here dated every synced article to the moment
     // the script ran, on a document nobody had reviewed. Studio sets it when a
@@ -241,6 +229,10 @@ async function syncArticle(article: ParsedArticle): Promise<{ action: string; id
     contentType: 'deepdive', // Default to deepdive
     sourceHash: article.hash,
   }
+
+  // The same scaffolding guard as createArticleInSanity: this script writes
+  // with its own client, so it needs its own call.
+  assertNoScaffolding({ title: article.title, body: portableText })
 
   // createOrReplace, always against the draft id — idempotent, and it cannot
   // reach a published document however many times it runs.

@@ -374,6 +374,25 @@ export const article = defineType({
       rows: 3,
       validation: (rule) => rule.max(200).warning('Keep excerpts under 200 characters'),
     }),
+    // Newsletter furniture. It used to travel inside the body as
+    // "Subject Line:" / "Preview Text:" paragraphs and reached readers on two
+    // live articles; it now lands here (Clive, 28 November 2026). Nothing on the
+    // public site reads these fields.
+    defineField({
+      group: 'content',
+      name: 'subjectLine',
+      title: 'Email subject line',
+      description:
+        'For the newsletter send, not the article page. Filled from the draft’s subject line when it has one.',
+      type: 'string',
+    }),
+    defineField({
+      group: 'content',
+      name: 'previewText',
+      title: 'Email preview text',
+      description: 'The line an inbox shows after the subject. Not shown on the article page.',
+      type: 'string',
+    }),
     defineField({
       group: 'content',
       name: 'body',

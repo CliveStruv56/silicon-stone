@@ -17,7 +17,7 @@ updated: 2026-05-29
 ## Length & structure
 
 - **Target length:** `800–1,500 words` (corresponds to the `Signal` content type in the repo).
-- **Structure:** Title, Subject Line, Preview Text, Methodology Audit (2–4 cells), Main Body (clearly divided sections), and the closing Stone Truth Callout.
+- **Structure:** Title, Subject Line and Preview Text (front matter, never in the body), then Methodology Audit (2–4 cells), Main Body (clearly divided sections), and the closing Stone Truth Callout.
 
 ## Tone & depth
 

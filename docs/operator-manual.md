@@ -313,7 +313,7 @@ one reworks something you wrote elsewhere, and one bypasses almost everything.
 | **`/create`** | Research → draft, in the browser | All of them |
 | **⌨ `/ss-draft-local`** | The same pipeline, run by Claude Code on your Max plan | All but the auto fact-check |
 | **`/import`** | Paste an article written elsewhere; it is reworked into house voice and format | Voice edit, metadata, fact-check. No research, so no prior coverage and no statutory corpus |
-| **By hand in Studio** | Press Create and type or paste | ⚠ **Only the publish preflight — and its one blocker cannot fire.** See below |
+| **By hand in Studio** | Press Create and type or paste | ⚠ **Only the publish preflight — and its placeholder blocker cannot fire.** See below |
 
 The first two share prompts, personas, research, retrieval and metadata logic —
 the difference is which model writes and who pays.
@@ -453,7 +453,7 @@ and drops it a moment later, that is the two halves disagreeing.) The preflight 
 a **warning**, "No intelligence tier set". Categories remain the harder rule:
 they are required and will block Publish.
 
-**The consequence is worth stating plainly: the publish preflight's only blocker
+**The consequence is worth stating plainly: the publish preflight's placeholder blocker
 cannot fire on this path.** Nothing generated placeholders, so there are none to
 catch. You will see three warnings — "No fact-check has been run", "No sources
 listed" and "No intelligence tier set" — and "Publish anyway" is available.
@@ -498,7 +498,7 @@ is not a pass.
 ### The voice edit
 
 Every draft goes through a humanising pass that strips AI tells, enforces house
-style (UK English, smart quotes, the em-dash cap, no hype words, take a position
+style (UK English, smart quotes, the dash and contrast limits, no hype words, take a position
 rather than hedge), and — most importantly — **demands concrete specifics**.
 
 - **Pulse, Signal, Guide and YouTube are rewritten** in place.
@@ -586,8 +586,8 @@ manual passes on any draft.
 ## 7. The three guards — all advisory
 
 Three automated checks run over a draft. **None of them guarantees accuracy.**
-Two write a record and block nothing; the third blocks publication on exactly one
-condition. **You are the last control.**
+Two write a record and block nothing; the third blocks publication on exactly two
+conditions. **You are the last control.**
 
 ### 7a. Quotation audit
 
@@ -749,6 +749,8 @@ opens the standard publish path silently.
 | Check | Severity |
 |---|---|
 | Unresolved `[AUTHOR: …]` placeholders | **BLOCKER** |
+| Drafting scaffolding in the body (a repeated headline, `Subject Line:`, `Preview Text:`, an "Article" heading, a slug shown as link text) | **BLOCKER** |
+| Over the writing-pattern limits (dashes, "not X, it is Y" sentences) | Warning, until 28 December 2026 |
 | Fact-check missing, still running, or failed | Warning |
 | Studio check flagged a claim as possibly inaccurate (send the flags to the fact-checker) | Warning |
 | An older report records tool wording inserted into the body, unruled | Warning |
@@ -756,7 +758,26 @@ opens the standard publish path silently.
 | No intelligence tier set | Warning |
 | No sources listed | Warning |
 
-**Exactly one thing blocks publication: an unresolved placeholder.** The reasoning,
+**Exactly two things block publication: an unresolved placeholder, and drafting
+scaffolding left in the body.** The second was added on 28 November 2026 after two
+live articles ("AI Servers Are Eating the Memory Market" and "BIS Closes the
+Remote-Access Loophole") showed a repeated headline, `Subject Line:`,
+`Preview Text:` and an "Article" heading to readers. The title, subject line and
+preview text now have their own fields (**Email subject line** and **Email
+preview text** sit under the excerpt), and the same check also runs **on the
+server** before every article write in the repo (`/create`, `/import`, the Sync
+button, `npm run sync-content`, the local-draft save), so a write that skips Studio
+is refused too, with a message naming each item.
+
+**The writing-pattern limits warn and never block, until 28 December 2026** (Clive,
+28 November 2026). House style allows at most 5 dashes per 1,000 words (em dashes
+and spaced en dashes; a range such as 2027–28 does not count) and at most 1
+negation-then-correction sentence per 1,000 words (the Stone Truth is exempt). The
+warning lists the first few sentences it counted. Fix by changing the sentence
+shape, never by removing an accuracy qualifier. A pass does not mean the article
+is good; it means those two habits are within limits.
+
+The reasoning for keeping the rest as warnings,
 worth internalising:
 
 > A placeholder in the body is never correct; everything else is an editorial
@@ -949,9 +970,12 @@ badged **"Check"**. You get *Cancel* and **"Publish anyway"**. The lead line rea
 > This draft is not finished. Publishing is blocked until the item below is
 > resolved.
 
-In practice the blocker is always an unresolved `[AUTHOR: …]` placeholder. Go to
-Voice Edit Notes, work through the "⚠ Author specifics needed" list, replace each
-with the real figure, name, date or observation, and publish again.
+The blocker is either an unresolved `[AUTHOR: …]` placeholder or drafting
+scaffolding. For a placeholder, go to Voice Edit Notes, work through the
+"⚠ Author specifics needed" list, replace each with the real figure, name, date or
+observation, and publish again. For scaffolding, delete the listed lines from the
+body (the subject line and preview text belong in their own fields), give any
+slug-text link real words, and publish again.
 
 ---
 

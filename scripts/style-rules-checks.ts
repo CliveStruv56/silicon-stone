@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { getStyleGuardrail, getHouseStyleRules, getAITells } from '../src/lib/api'
+import { WRITING_PATTERN_LIMITS } from '../src/lib/writing-patterns'
 
 /**
  * Guards against the silent-"" regression that bit getContentFocus: if the style
@@ -27,6 +28,24 @@ function main() {
   assert.match(houseStyle, /full term followed by the abbreviation in round brackets/, 'house-style abbreviation rule should state the Full term (ABBR) form')
 
   assert.match(houseStyle, /Only AI, EU, UK and US may appear unexpanded/, 'house-style abbreviation rule should exempt only AI, EU, UK and US')
+
+  // Writing-pattern limits (Clive, 28 November 2026). The numbers in the
+  // prompts must be the numbers the publish preflight measures, so they are
+  // read from the module rather than restated here.
+  const dashRule = new RegExp(`at most \\**${WRITING_PATTERN_LIMITS.dashesPer1000}\\**(?: dashes)? per 1,000 words`)
+  const contrastRule = new RegExp(`at most \\**${WRITING_PATTERN_LIMITS.contrastsPer1000}\\** per 1,000 words`)
+  assert.match(houseStyle, dashRule, 'house-style should carry the per-1,000-word dash limit the preflight measures')
+  assert.match(houseStyle, contrastRule, 'house-style should carry the negation-then-correction limit the preflight measures')
+  assert.match(guardrail, dashRule, 'guardrail should carry the per-1,000-word dash limit')
+  assert.match(guardrail, contrastRule, 'guardrail should carry the negation-then-correction limit')
+  for (const [name, text] of [['house-style', houseStyle], ['guardrail', guardrail]] as const) {
+    assert.doesNotMatch(text, /three per paragraph|3-per-para/i, `${name} still states the retired three-per-paragraph dash cap`)
+    assert.match(text, /Stone Truth[^.]*exempt/, `${name} should exempt the Stone Truth from the contrast count`)
+    assert.match(text, /[Nn]ever (?:remove|drop) an accuracy qualifier/, `${name} should forbid dropping an accuracy qualifier to meet a limit`)
+  }
+  assert.match(guardrail, /Target, from a published/, 'guardrail should carry a positive example')
+  assert.match(guardrail, /Avoid, from one that ran/, 'guardrail should carry a negative example')
+  assert.doesNotMatch(houseStyle, /followed by `\*\*Subject Line:\*\*`/, 'house-style must not ask for Subject Line in the body')
 
   const aiTells = getAITells()
   assert.ok(aiTells.length > 500, 'ai-tells reference should be bundled and non-empty')

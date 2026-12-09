@@ -38,6 +38,7 @@ import {
 } from '@/lib/gate'
 import { formatDate } from '@/lib/format'
 import { badgeLabel } from '@/lib/content-types'
+import { stripScaffoldingBlocks } from '@/lib/article-scaffolding'
 import { parseYouTubeId } from '@/lib/youtube'
 import { ArticleVideo } from '@/components/article/ArticleVideo'
 import {
@@ -168,56 +169,18 @@ function collectBodyImageUrls(body: PortableTextBlock[]): string[] {
 }
 
 // Articles published before the write-time strip landed carry the authored
-// markdown file's furniture as real body blocks: a `# Title` duplicating the
-// page's own <h1>, the newsletter "Subject Line:" / "Preview Text:" lines, and an
-// "Article" heading before the prose (house style, see
-// .agent/rules/style/house-style.md). Drop that run from the head of the body so
-// every article opens on its Executive Summary. Head only — a paragraph further
-// down that happens to open "Preview text:" is left untouched.
-const PREAMBLE_META = /^(subject line|preview text)\s*:/
-
-function blockText(block: PortableTextBlock): string {
-  return (block.children || []).map((child) => child.text || '').join('')
-}
-
-function normaliseHeading(value: string): string {
-  return value
-    .trim()
-    .toLowerCase()
-    .replace(/[:\s]+$/, '')
-}
-
+// markdown file's furniture as real body blocks: a heading repeating the page's
+// own <h1>, the newsletter "Subject Line:" / "Preview Text:" lines, and an
+// "Article" heading (house style before 28 November 2026). Drop those blocks
+// wherever they sit. This used to stop at the first block it did not
+// recognise, so on the BIS Briefing a headline differing from the title by one
+// mark kept all four on the live page. The judgement is shared with the publish
+// preflight and the write guard: src/lib/article-scaffolding.ts.
 function stripAuthoringPreamble(
   body: PortableTextBlock[],
   title: string
 ): PortableTextBlock[] {
-  if (!Array.isArray(body)) return body
-  const wantedTitle = normaliseHeading(title || '')
-  let cut = 0
-
-  for (const block of body) {
-    if (block?._type !== 'block') break
-    const style = block.style || 'normal'
-    const text = normaliseHeading(blockText(block))
-
-    // Only drop the leading h1 when it duplicates the title we already render.
-    if (style === 'h1' && wantedTitle && text === wantedTitle) {
-      cut++
-      continue
-    }
-    if ((style === 'h2' || style === 'h3') && text === 'article') {
-      cut++
-      continue
-    }
-    if (style === 'normal' && PREAMBLE_META.test(text)) {
-      cut++
-      continue
-    }
-
-    break
-  }
-
-  return cut > 0 ? body.slice(cut) : body
+  return stripScaffoldingBlocks(body, title)
 }
 
 // Many generated articles end the body with a "Sources" heading + list, which

@@ -21,10 +21,12 @@ defaults] · UK English
 
 ### House-style corrections
 - UK English: [N fixes] · Smart quotes: [converted? Y/N]
-- Em-dashes: [any paragraphs over the 3-per-para cap? fixed]
+- Dashes: [N in N words, per 1,000; within 5 per 1,000? Y/N]
+- Negation-then-correction: [N, per 1,000; within 1 per 1,000 (Stone Truth
+  exempt)? Y/N; any kept, and why]
 - Headlines/subheads: [rhetorical questions rewritten? exclamation marks removed?]
-- Structural furniture: [Title/Subject/Preview/Article layout + Stone Truth
-  callout preserved? Y/N]
+- Metadata out of the body: [title/subject line/preview text in front matter,
+  none in the body? Y/N] · Stone Truth callout preserved and last: [Y/N]
 - Regulatory (if applicable): [fact/inference/scenario labelled? Last reviewed
   date present?]
 - Open TODOs flagged: [Oxford comma / numerals consistency notes, if relevant]
