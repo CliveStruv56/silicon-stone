@@ -16,6 +16,11 @@ previously got wrong in three places; §10 gains *Why you reload once* and a
 warning about polling the live site; §10's series notes gain the two new promo
 bands. Nothing else was re-checked, so treat the rest as of the August date.
 
+What changed on 9 December 2026: §10 *Why you reload once* is replaced by *How
+a publish reaches the live site*. Its advice that a later page load clears the
+cache was wrong; the on-publish webhook now frees the cache on every article
+publish. §1, the series notes and Appendix D follow.
+
 What changed on 9 September 2026: §13 now records the live tool-to-advisory
 paths and the US Executive’s Guide’s primary paid next step, verified at deployed
 commit `8a20e438`. This was a navigation review, not a re-review of the legal
@@ -65,7 +70,7 @@ first use.
 | Article vector index + related articles | **Live** | Fires automatically on publish. |
 | Knowledge capture over MCP | **Live**, behind one flag | Works from Claude Code and `curl`. See §11. |
 | Standfirst signups | **Built, not yet live** | Signups, enquiries and buyer tags go to Standfirst once the `STANDFIRST_*` variables are set on Vercel. |
-| Series (ordered reading paths) | **Live** | Build and publish one today (§10). Readers reach it from `/intelligence`, the homepage, the Intelligence menu and the footer. Edits reach the live site the same way article edits do — see *Why you reload once* in §10. |
+| Series (ordered reading paths) | **Live** | Build and publish one today (§10). Readers reach it from `/intelligence`, the homepage, the Intelligence menu and the footer. A series edit does not fire the publish webhook, so open a public page and reload after one — see *How a publish reaches the live site* in §10. |
 | Tags | **Automatic** | Standfirst creates `list-`, `source-` and `interest-` tags on first use; `src/lib/standfirst-signups.ts` holds the list. |
 | Sending address | **Verified** | `news.siliconandstone.com`, in Standfirst. |
 | Broadcast / "email this article" | **In Standfirst** | A new publication is forwarded from `/api/on-publish`, and Standfirst prepares the broadcast by its Sanity settings. |
@@ -969,9 +974,10 @@ field, so public page loads never have to call an embedding or search provider.
 
 Anything you typed into Related Articles by hand gets overwritten here.
 
-**Revalidation.** The home page, the article's own page and the series pages are
-freed from cache so the new piece appears. The sitemap and RSS feed rebuild on
-their own schedule. This is not a webhook — see *Why you reload once* below.
+**Revalidation.** The on-publish webhook frees the site's cached Sanity
+content, so the home page, the article's own page, listings and the sitemap and
+RSS feed show the new piece on their next visit. See *How a publish reaches the
+live site* below.
 
 **The publish audit.** The pre-publish checks run again, server-side. The dialog
 you saw in Studio runs in your browser, so anything publishing another way — a
@@ -984,43 +990,67 @@ it clears itself once you fix the article and republish. It does **not**
 unpublish anything — silently reversing a deliberate publish is worse than a live
 article carrying a warning.
 
-### ⚠ Why you reload once
+### How a publish reaches the live site
 
-**After publishing, open the public site — not Studio — and reload the page once.**
-That is the whole habit. Everything below is why it exists.
+**Publishing frees the cache by itself.** You do not need to open or reload the
+public site for the new text to appear. (Until 9 December 2026 you did — see the
+note at the end of this section.)
 
-There is **no revalidate webhook**, and there cannot be one: the Sanity plan
-includes two webhooks and both are already used (vectorisation and the publish
-audit). Asking for a third is refused outright. The route to receive one is
-built and waiting; the slot is not there.
+What happens:
 
-What frees the cache instead is Sanity's **Live Content API**. Every public page
-that reads Sanity does so through a tagged fetch, and a small component in the
-site layout listens for content changes and clears the matching tags. So:
+1. You publish. Sanity calls the **on-publish** webhook (`/api/on-publish`).
+2. Before it does anything else, that route frees the public site's cached
+   Sanity content — the `sanity` cache tag, which every page that reads Sanity
+   carries, plus the home page, `/intelligence` and the article's own page.
+   This runs for every genuine delivery: a publish, an edit to a live article,
+   and an unpublish or delete. It runs even when the route's other jobs skip
+   or fail.
+3. The next visit to any page renders from the new content.
 
-1. You publish. Nothing has changed on the live site yet.
-2. A browser loads a public page — **and may be served the old cached copy**.
-3. That page receives the change event and clears the cache.
-4. The next load is the new version.
+One publish frees **every** cached page that reads Sanity — the homepage, the
+article, listings, category and author pages, series pages, search, the sitemap
+and RSS — so you do not need to tour the site.
 
-Two things follow from step 2, and they are the only things you need to hold on
-to:
+Two limits worth knowing:
 
-- **A stale first view is expected, not a fault.** Reload, and it is right.
-- **Studio does not count.** The Studio route sits outside the public site's
-  layout, so the listener never runs there. Sitting in Studio after publishing
-  triggers nothing at all.
+- **The webhook fires for articles only.** Its filter, set in the Sanity
+  dashboard, is `_type == "article"` (per `LAUNCH.md`; the filter itself is not
+  visible from this repo). A change to a **series, category, author or the site
+  settings** on its own does not call it. Those changes still reach the site
+  the older way: `<SanityLive />` in the site layout frees the cache when a
+  public page is open at the moment of the change, so open a public page and
+  reload after such an edit. The next article publish also frees them.
+- **Studio does not count** as a public page. The Studio route sits outside the
+  public site's layout, so the live listener never runs there.
 
-Two things that make this less fragile than it sounds. One load of **any** public
-page clears the tags for **every** affected page — the homepage, the article, the
-series index, the series page — so you do not need to tour the site. And a stale
-page can only be served until the first visitor arrives, which in practice is
-you, checking your own work.
+**If a page is still stale a few minutes after publishing:**
 
-> This was established on 4 September 2026. Before then this manual, `LAUNCH.md`
-> and the route's own comment all said a revalidate webhook existed and merely
-> needed its filter widened to include series. That was wrong: there was never a
-> webhook to filter. If you find that claim anywhere else, it is stale.
+1. Check the article in Sanity (not on the site) to be sure the publish went
+   through.
+2. Open the **on-publish** webhook's delivery log in the Sanity dashboard
+   (API → Webhooks). A delivery answered `401`, `429` or `503` did not free
+   the cache — that log is the only place those surface. A `200` response body
+   includes a `revalidated` line listing the tags and paths it freed (or
+   `failed`).
+3. If the delivery succeeded and the page is still stale, ask for
+   `vercel cache purge` (CDN and data cache). That needs Clive's approval.
+   **A redeploy alone does not help:** the cached Sanity content lives in
+   Vercel's Data Cache, which survives a deploy.
+
+Never request an unpublished article's address to "check it 404s": the site
+caches the not-found page. Check unpublished drafts in Sanity only.
+
+> **History.** From 4 September to 9 December 2026 this section was *Why you
+> reload once*: there was no publish-time invalidation, only `<SanityLive />`,
+> and the advice was that a later page load would clear the cache. That was
+> wrong. The live listener frees the cache only for change events it receives
+> while a page is open; a publish made with nobody on the site was never
+> freed, and loading the page afterwards did not help (seen 11 November 2026
+> on `welcome-to-silicon-and-stone`, and again on 23 November). The Sanity
+> plan's two webhooks are both used, so instead of a third, the on-publish
+> route now does the invalidation the unused `/api/revalidate` route was
+> built for, through a shared helper
+> (`src/lib/revalidate-public-content.ts`).
 
 ### ⚠ Do not check a deploy with a script that polls
 
@@ -1093,8 +1123,9 @@ on the homepage after the tier ladder. Both show the featured series — set
 **Featured** on the one you want there — with its title, standfirst and an
 honest part count. With no series published, neither band renders at all.
 
-Series edits reach the live site exactly the way article edits do. See *Why you
-reload once* in §10.
+Series edits do **not** fire the publish webhook (its filter is articles only),
+so after editing a series, open a public page and reload once. See *How a
+publish reaches the live site* in §10.
 
 ### How many people are subscribed
 
@@ -1560,14 +1591,15 @@ Not confirmed by running it:
   which anyone could. What remains untested is the send itself and the marker,
   and only a real subscriber can settle them — subscribe a device, then publish
   the next Audit-tier piece or POST `/api/push/send`.
-- **The timing of cache invalidation after a publish (§10).** That the Live
-  Content API frees the cache — rather than a webhook — was read out of
-  `next-sanity`'s source and confirmed against which pages use a tagged fetch.
-  What was *not* measured is how quickly the change lands: whether the reload
-  after a publish is reliably fresh, or occasionally needs a second. A
-  measurement was attempted on 4 September and abandoned, because the bot
-  mitigation described in that section was blocking automated requests to the
-  live site. The habit in §10 holds either way.
+- **The timing of cache invalidation after a publish (§10).** Since 9 December
+  2026 the on-publish webhook frees the cache on every article delivery; unit
+  tests hold that it does so for every authenticated, non-draft delivery and
+  never for an unauthenticated one. It has **not** yet been measured on the
+  live site how soon after a publish the article page is fresh, because the
+  only safe test is a real publish, which needs Clive's approval. One known
+  race: if a visitor arrives in the moment between the webhook and Sanity's
+  API CDN catching up, the page could be rebuilt from the old content and
+  cached again; the next edit or publish would free it.
 - **The non-administrator refusal in §2.** Both ends are unit-tested — a
   non-admin role is refused, and the client is held to *not* sending that person
   to `/login` — but it has not been exercised with a real non-administrator

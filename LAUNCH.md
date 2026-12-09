@@ -283,19 +283,22 @@ what to do with a `series` payload; its filter would have to say
 > (`/intelligence` uses the plain client and is *not* tagged — it does not need
 > to be, being a dynamic route rendered per request.)
 >
-> **The residual gap is a first-visitor one.** The event reaches a *browser*, so
-> the revalidation is triggered by someone having a page open. In practice the
-> first request after a publish can be served the cached copy, `<SanityLive />`
-> then frees the tag, and the next request is fresh — which is why publishing
-> has always looked fine, and why nobody noticed the missing webhook. The
-> mechanism was read out of `next-sanity`'s source; the timing was not measured
-> end to end.
+> **The gap was not a first-visitor one; it was indefinite.** The event reaches
+> a *browser*, so the revalidation happens only if someone has a public page
+> open *at the moment of the change*. Publish with nobody on the site and the
+> event is simply missed: on 11 November 2026 `welcome-to-silicon-and-stone`
+> still served its old text half an hour after publishing, after a real browser
+> load. (The earlier version of this box said the first load would free the
+> tag; that was wrong.)
 >
-> **So do not buy a plan upgrade for this on its own.** If deterministic,
-> publish-time invalidation is ever wanted, the cheaper move is to widen
-> `on-publish`'s filter to `_type in ["article", "series"]` and have that route
-> do the `revalidatePath` calls — one webhook, two jobs — rather than paying for
-> a third slot.
+> **Fixed 9 December 2026 without a third webhook.** `/api/on-publish` now
+> frees the cache itself, first, on every authenticated non-draft delivery,
+> through `src/lib/revalidate-public-content.ts` (the same helper this route
+> uses). Its filter is still `_type == "article"`, so a series, category or
+> author edit on its own still relies on `<SanityLive />`; widening the filter
+> to `_type in ["article", "series"]` is a Sanity dashboard change, not made.
+> Note that widening it would also send series deliveries to on-publish's other
+> jobs, which skip any non-article type.
 
 | URL | Auth | What it does | Symptom if missing |
 |---|---|---|---|

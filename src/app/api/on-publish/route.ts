@@ -10,13 +10,22 @@ import { sendToTopic, pushSendConfigured } from '@/lib/push/send'
 import { getRedis } from '@/lib/redis'
 import { isFreshPublication } from '@/lib/standfirst-publish'
 import { STANDFIRST_TIMEOUT_MS } from '@/lib/timeouts'
+import { invalidatePublicContent } from '@/lib/revalidate-public-content'
 
 /**
  * Publish-time side effects that are not indexing.
  *
- * Four jobs, deliberately in one route: all fire on exactly the same event, and
+ * Five jobs, deliberately in one route: all fire on exactly the same event, and
  * each extra webhook is another thing configured only in the Sanity dashboard
  * with no record in this repo. One is enough.
+ *
+ *   0. **Freeing the public site's cache.** Runs first, for every authenticated
+ *      delivery that is not a draft — articles, deletes/unpublishes, and any
+ *      other type should the webhook's filter ever widen — and before the
+ *      Sanity read, so no early return or upstream failure below can skip it.
+ *      Without it a publish made while no public page was open stayed stale
+ *      indefinitely: `<SanityLive />` only frees tags for events a connected
+ *      browser receives. Detail in `src/lib/revalidate-public-content.ts`.
  *
  *   1. **The pre-publish checks, run server-side.** The Studio dialog runs in
  *      the browser, so anything publishing another way — a script, the CLI, the
@@ -42,19 +51,22 @@ import { STANDFIRST_TIMEOUT_MS } from '@/lib/timeouts'
  *      fans out because the site's Sanity plan has no spare webhook. Only a
  *      recent publication is forwarded: see `standfirst-publish.ts`.
  *
- * The four are independent: any can fail without touching the others, and no
+ * The five are independent: any can fail without touching the others, and no
  * failure is reported as an error to Sanity, because a retry would not help and
  * would re-run the parts that worked.
  *
- * **Loop safety.** Writing to the article re-fires this webhook, along with
- * /api/vectorize and /api/revalidate. Two things stop that being a loop:
+ * **Loop safety.** Writing to the article re-fires this webhook and
+ * /api/vectorize (/api/revalidate has no webhook; see that route). Two things
+ * stop that being a loop:
  * a clean article is never written to at all (the common case costs nothing),
  * and a re-run computes the same audit text and skips the identical write. The
  * date stamp is self-limiting for the same reason: it writes only when the
  * field is absent, so the write it triggers cannot trigger another. The
  * push half is guarded separately by a one-shot key, so a re-publish or a later
  * edit never notifies twice. /api/vectorize learned this lesson the hard way —
- * see its write-back guard.
+ * see its write-back guard. Job 0 writes nothing to Sanity — it only frees
+ * Next's own cache — so it can never cause a re-fire, and running it again on
+ * the re-fire that jobs 1 and 2 cause is harmless.
  */
 
 export const runtime = 'nodejs'
@@ -223,13 +235,13 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Request too large' }, { status: 413 })
   }
 
-  let payload: { _id?: string; _type?: string }
+  let payload: { _id?: string; _type?: string; slug?: { current?: string } | string }
   try {
     const raw = await request.text()
     if (raw.length > MAX_BODY_BYTES) {
       return NextResponse.json({ error: 'Request too large' }, { status: 413 })
     }
-    payload = JSON.parse(raw) as { _id?: string; _type?: string }
+    payload = JSON.parse(raw) as typeof payload
   } catch {
     return NextResponse.json({ error: 'Expected a JSON body' }, { status: 400 })
   }
@@ -237,9 +249,27 @@ export async function POST(request: NextRequest) {
   const { _id, _type } = payload
   if (!_id) return NextResponse.json({ error: '_id is required' }, { status: 400 })
   if (_id.startsWith('drafts.')) return NextResponse.json({ skipped: true, reason: 'draft' })
+
+  // --- 0. Free the public cache --------------------------------------------
+  // Before every other early return and before the Sanity read: an unpublish,
+  // a non-article, a failed read — none of them may leave a stale page behind.
+  // The payload's slug is used if the webhook projection carries one; the tags
+  // cover the article page either way.
+  let revalidated: string
+  try {
+    const slug = typeof payload.slug === 'string' ? payload.slug : payload.slug?.current
+    const { tags, paths } = invalidatePublicContent({ _type, slug })
+    revalidated = `tags ${tags.join(', ')}; paths ${paths.join(', ')}`
+  } catch (error) {
+    console.error('[on-publish] cache revalidation failed:', error)
+    revalidated = 'failed'
+  }
+
   // A delete/unpublish payload carries no _type. Nothing to audit or announce.
-  if (!_type) return NextResponse.json({ skipped: true, reason: 'deleted' })
-  if (_type !== 'article') return NextResponse.json({ skipped: true, reason: 'not an article' })
+  if (!_type) return NextResponse.json({ skipped: true, reason: 'deleted', revalidated })
+  if (_type !== 'article') {
+    return NextResponse.json({ skipped: true, reason: 'not an article', revalidated })
+  }
 
   let doc: PublishedArticle | null
   try {
@@ -248,9 +278,11 @@ export async function POST(request: NextRequest) {
     // 503 rather than 500: this is upstream and a retry may well succeed, which
     // is exactly what Sanity's redelivery is for.
     console.error('[on-publish] could not read the article:', error)
-    return NextResponse.json({ error: 'Could not read the article' }, { status: 503 })
+    return NextResponse.json({ error: 'Could not read the article', revalidated }, { status: 503 })
   }
-  if (!doc) return NextResponse.json({ skipped: true, reason: 'not found or not published' })
+  if (!doc) {
+    return NextResponse.json({ skipped: true, reason: 'not found or not published', revalidated })
+  }
 
   // --- 1. The publication date -------------------------------------------
   // Before the audit, because both patch the same document and this one is the
@@ -314,7 +346,16 @@ export async function POST(request: NextRequest) {
   }
 
   console.info(
-    `[on-publish] ${_id} — date: ${stamped}; audit: ${audit}; push: ${push}; standfirst: ${standfirst}`,
+    `[on-publish] ${_id} — revalidated: ${revalidated}; date: ${stamped}; audit: ${audit}; ` +
+      `push: ${push}; standfirst: ${standfirst}`,
   )
-  return NextResponse.json({ ok: true, id: _id, publishedAt: stamped, audit, push, standfirst })
+  return NextResponse.json({
+    ok: true,
+    id: _id,
+    revalidated,
+    publishedAt: stamped,
+    audit,
+    push,
+    standfirst,
+  })
 }
