@@ -184,15 +184,28 @@ export default function PrivacyPage() {
                 cookies, or third-party cookies for analytics.
               </p>
               <p className="text-text-muted leading-relaxed mt-3">
-                The site also keeps a few small items in your browser’s own storage. Some are
-                written without you doing anything: a count of your visits and how far you have
-                read in a series. The count helps decide when we offer to add the site to your home
-                screen. Others are written only when you act. They hold display choices such as
-                theme and text size, and prompts you have closed or answered. On a phone, the
-                bottom menu notes where you were on a page, so you can return to it. Your Working
-                Map Starter answers are kept the same way, as described above. These items stay in
-                your browser and are not sent to us. To remove them, clear this site’s data in
-                your browser settings.
+                The site also keeps some items in your browser’s own storage. The main ones are
+                described here. Some small items are written without you doing anything: a count
+                of your visits and how far you have read in a series. The count helps decide when
+                we offer to add the site to your home screen. Others are written only when you
+                act. They hold display choices such as theme and text size, and prompts you have
+                closed or answered. On a phone, the bottom menu notes where you were on a page, so
+                you can return to it. Your Working Map Starter answers are kept the same way, as
+                described above. These small items stay in your browser and are not sent to us.
+              </p>
+              <p className="text-text-muted leading-relaxed mt-3">
+                So that the site can open without a connection, your browser also keeps copies of
+                its files and of pages you have visited. This happens automatically. If you save
+                an article to read offline, your browser keeps a copy of it until you remove it
+                from your saved articles. These copies stay in your browser and are not sent to
+                us.
+              </p>
+              <p className="text-text-muted leading-relaxed mt-3">
+                If you send a form while offline, such as a newsletter sign-up or a contact
+                message, your browser holds it, including what you typed. When your connection
+                returns, the form is sent to us and your browser deletes its copy. A form still
+                waiting after 24 hours is not sent and is discarded. To remove any of these items
+                sooner, clear this site’s data in your browser settings.
               </p>
               <p className="text-text-muted leading-relaxed mt-3">
                 Some articles carry a YouTube video. Nothing is requested from YouTube or Google
