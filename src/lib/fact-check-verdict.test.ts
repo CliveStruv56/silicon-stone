@@ -3,13 +3,15 @@ import { liveVerdict, verdictFor } from './fact-check-verdict'
 import { preflightArticle } from './publish-preflight'
 
 /**
- * Reported from real use, 21 August 2026: "the indicator at the bottom of the
- * screen still said major issues, even after I had addressed all of the
- * highlighted issues."
+ * `overallVerdict` is written once when the run completes; the badge and the
+ * publish dialog derive the verdict from the claims instead.
  *
- * `overallVerdict` is written once when the run completes. Applying a revision
- * sets `claims[…].applied` and patches the body, and nothing recomputes the
- * verdict — so the badge could never clear without paying for another run.
+ * Until 6 December 2026 an `applied` claim (its suggested wording inserted by
+ * the retired "Insert into article" button) counted as resolved, and the badge
+ * counted down as an editor applied suggestions. That treated the tool's wording
+ * as the fix; most of it, followed on one Briefing that day, was ruled wrong.
+ * `applied` now means "the tool's wording is in the body and nobody has ruled
+ * on it", so it never lowers the verdict and is reported on its own.
  */
 const claim = (verdict: string, applied?: boolean) => ({ verdict, applied })
 
@@ -39,27 +41,26 @@ describe('verdictFor', () => {
 })
 
 describe('liveVerdict', () => {
-  it('drops to minor once the inaccurate claim has been addressed', () => {
+  it('does not lower the verdict when a suggestion was inserted', () => {
     const live = liveVerdict({
       overallVerdict: 'major-issues',
       claims: [claim('inaccurate', true), claim('needs-context'), claim('accurate')],
     })
 
-    expect(live.verdict).toBe('minor-issues')
-    expect(live.applied).toBe(1)
-    expect(live.outstanding).toBe(1)
-    expect(live.addressed).toBe(false)
+    expect(live.verdict).toBe('major-issues')
+    expect(live.flags).toBe(2)
+    expect(live.inserted).toBe(1)
   })
 
-  it('reports addressed — never clean — once every flagged claim is applied', () => {
+  it('never reads a fully "applied" report as resolved', () => {
     const live = liveVerdict({
       overallVerdict: 'major-issues',
       claims: [claim('inaccurate', true), claim('needs-context', true), claim('accurate')],
     })
 
-    expect(live.addressed).toBe(true)
-    expect(live.applied).toBe(2)
-    expect(live.outstanding).toBe(0)
+    expect(live.verdict).toBe('major-issues')
+    expect(live.inserted).toBe(2)
+    expect(live.flags).toBe(2)
   })
 
   it('leaves an untouched report exactly as the run left it', () => {
@@ -69,13 +70,17 @@ describe('liveVerdict', () => {
     })
 
     expect(live.verdict).toBe('major-issues')
-    expect(live.outstanding).toBe(1)
-    expect(live.addressed).toBe(false)
+    expect(live.flags).toBe(1)
+    expect(live.inserted).toBe(0)
+  })
+
+  it('counts a claim the tool could not confirm as a flag', () => {
+    const live = liveVerdict({ claims: [claim('unverifiable'), claim('accurate')] })
+    expect(live.flags).toBe(1)
+    expect(live.verdict).toBe('clean')
   })
 
   it('an accurate claim still counts toward "mostly unverifiable"', () => {
-    // Applied claims leave the set; accurate ones never had a revision to
-    // apply, so they stay in the denominator.
     const live = liveVerdict({
       claims: [claim('unverifiable'), claim('unverifiable'), claim('accurate')],
     })
@@ -86,47 +91,62 @@ describe('liveVerdict', () => {
     const live = liveVerdict({ overallVerdict: 'major-issues', claims: null })
     expect(live.verdict).toBe('major-issues')
     expect(live.derived).toBe(false)
+    expect(live.inserted).toBe(0)
   })
 })
 
 describe('the publish dialog follows the same arithmetic', () => {
-  const doc = (claims: ReturnType<typeof claim>[]) => ({
+  const doc = (claims: ReturnType<typeof claim>[], overallVerdict = 'major-issues') => ({
     contentType: 'signal',
     citations: [{ url: 'https://example.org' }],
     body: [{ _type: 'block', _key: 'a', children: [{ text: 'Finished prose.' }] }],
-    factCheck: { status: 'completed', overallVerdict: 'major-issues', claims },
+    factCheck: { status: 'completed', overallVerdict, claims },
   })
 
-  it('counts what is left to address rather than restating the frozen verdict', () => {
-    const issues = preflightArticle(doc([claim('inaccurate'), claim('inaccurate', true)]))
+  it('reads the flags as flags to rule on, not issues to apply fixes to', () => {
+    const issues = preflightArticle(doc([claim('inaccurate'), claim('accurate')]))
     const found = issues.find((i) => i.id === 'fact-check-major-issues')
-    expect(found?.title).toBe('The fact-check found major issues — 1 claim still to address')
+    expect(found?.title).toBe('The Studio check flagged a claim as possibly inaccurate')
+    expect(found?.detail).toMatch(/second opinion/)
+    expect(found?.detail).toMatch(/fact-checker/)
+    expect(found?.detail).not.toMatch(/apply the suggested/i)
   })
 
-  it('swaps the adverse warning for one about the unverified correction', () => {
-    // This assertion originally expected `fact-check-stale`, and what it was
-    // protecting was that clearing the adverse verdict must not clear the
-    // warning. That still holds; the message is now the sharper of the two,
-    // because the applied claim was one the evidence contradicted rather than
-    // merely one it wanted qualified. See the 2026-08-23 gap.
+  it('keeps the adverse warning when the inaccurate claim was "applied"', () => {
     const issues = preflightArticle(doc([claim('inaccurate', true), claim('accurate')]))
-    expect(issues.find((i) => i.id === 'fact-check-major-issues')).toBeUndefined()
-    const warned = issues.find((i) => i.id === 'fact-check-corrected-not-rechecked')
+    expect(issues.find((i) => i.id === 'fact-check-major-issues')).toBeDefined()
+  })
+
+  it('warns that tool wording is in the text, whatever the verdict', () => {
+    // A needs-context suggestion inserted on a minor-issues report: the old
+    // countdown called this "1 revision applied". It is the tool's wording in
+    // the body, unruled.
+    const issues = preflightArticle(
+      doc([claim('needs-context', true), claim('accurate')], 'minor-issues'),
+    )
+    const warned = issues.find((i) => i.id === 'fact-check-tool-wording-in-text')
     expect(warned?.severity).toBe('warning')
-    expect(warned?.title).toBe('A contradicted claim was revised but not re-checked')
-    expect(warned?.detail).toContain('not a re-verified fact')
+    expect(warned?.title).toBe('1 passage may carry wording inserted from a Studio fact-check suggestion')
+    expect(warned?.detail).toMatch(/Nobody has ruled on that wording/)
   })
 
-  it('still reports plain staleness when the addressed claims were lesser ones', () => {
-    const issues = preflightArticle(doc([claim('needs-context', true), claim('accurate')]))
-    const stale = issues.find((i) => i.id === 'fact-check-stale')
-    expect(stale?.title).toBe('The fact-check predates your revisions')
-    expect(stale?.detail).toContain('Nothing has verified the new wording')
+  it('counts every inserted passage', () => {
+    const issues = preflightArticle(
+      doc([claim('inaccurate', true), claim('needs-context', true), claim('outdated', true)]),
+    )
+    expect(issues.find((i) => i.id === 'fact-check-tool-wording-in-text')?.title).toBe(
+      '3 passages may carry wording inserted from Studio fact-check suggestions',
+    )
   })
 
-  it('never turns an addressed report into no warning at all', () => {
+  it('no longer has the countdown messages', () => {
     const issues = preflightArticle(doc([claim('inaccurate', true)]))
-    expect(issues.length).toBeGreaterThan(0)
+    const ids = issues.map((i) => i.id)
+    expect(ids).not.toContain('fact-check-stale')
+    expect(ids).not.toContain('fact-check-corrected-not-rechecked')
+    for (const issue of issues) {
+      expect(`${issue.title} ${issue.detail}`).not.toMatch(/revisions? applied|addressed/i)
+    }
   })
 
   it('fails closed when an adverse verdict has no claims to explain it', () => {
@@ -136,78 +156,45 @@ describe('the publish dialog follows the same arithmetic', () => {
       body: [{ _type: 'block', _key: 'a', children: [{ text: 'Finished prose.' }] }],
       factCheck: { status: 'completed', overallVerdict: 'major-issues' },
     })
-    expect(issues.find((i) => i.id === 'fact-check-major-issues')?.title).toBe(
-      'The fact-check found major issues',
-    )
+    expect(issues.find((i) => i.id === 'fact-check-major-issues')).toBeDefined()
   })
 })
 
-describe('a contradicted claim that was patched but not re-checked', () => {
+describe('the real 2026-08-23 shape no longer falls between branches', () => {
   /**
-   * The case that fell between every branch of the publish guard, found on a
-   * real draft on 2026-08-23: twelve claims, one `inaccurate`, three
-   * `needs-context`, and the editor had applied the revision to the inaccurate
-   * one and nothing else.
-   *
-   * The recomputed verdict drops to `minor-issues`, which the guard
-   * deliberately does not warn on, and `addressed` is false because three
-   * claims are still outstanding. So the dialog said nothing at all about an
-   * article carrying an unverified correction to a factual error.
+   * Twelve claims, one `inaccurate` whose suggestion was applied, three
+   * `needs-context`. The old arithmetic dropped the verdict to minor-issues and
+   * needed a special branch to say anything. Now the verdict stays major and the
+   * inserted wording is reported separately.
    */
   const realShape = {
-    overallVerdict: 'major-issues',
-    claims: [
-      { verdict: 'accurate' },
-      { verdict: 'accurate' },
-      { verdict: 'accurate' },
-      { verdict: 'inaccurate', applied: true },
-      { verdict: 'needs-context' },
-      { verdict: 'needs-context' },
-      { verdict: 'needs-context' },
-      { verdict: 'unverifiable' },
-      { verdict: 'unverifiable' },
-      { verdict: 'unverifiable' },
-      { verdict: 'unverifiable' },
-      { verdict: 'unverifiable' },
-    ],
-  }
-
-  it('reports the correction, where the verdict and addressed both fall silent', () => {
-    const live = liveVerdict(realShape)
-    expect(live.verdict).toBe('minor-issues')
-    expect(live.addressed).toBe(false)
-    // The one signal that survives the other two going quiet.
-    expect(live.correctedInaccurate).toBe(1)
-  })
-
-  it('does not count a contradicted claim nobody has acted on', () => {
-    // Still outstanding: the major-issues branch covers it, and counting it
-    // here would double-report the same claim.
-    const live = liveVerdict({ claims: [{ verdict: 'inaccurate' }] })
-    expect(live.correctedInaccurate).toBe(0)
-    expect(live.verdict).toBe('major-issues')
-  })
-
-  it('does not count an applied revision to a lesser claim', () => {
-    // Applying a revision to needs-context adds a qualifier; applying one to an
-    // inaccurate claim replaces a sentence the evidence said was wrong.
-    const live = liveVerdict({ claims: [{ verdict: 'needs-context', applied: true }] })
-    expect(live.correctedInaccurate).toBe(0)
-    expect(live.addressed).toBe(true)
-  })
-
-  it('counts every contradicted claim that was patched', () => {
-    const live = liveVerdict({
+    contentType: 'signal',
+    citations: [{ url: 'https://example.org' }],
+    body: [{ _type: 'block', _key: 'a', children: [{ text: 'Finished prose.' }] }],
+    factCheck: {
+      status: 'completed',
+      overallVerdict: 'major-issues',
       claims: [
-        { verdict: 'inaccurate', applied: true },
+        { verdict: 'accurate' },
+        { verdict: 'accurate' },
+        { verdict: 'accurate' },
         { verdict: 'inaccurate', applied: true },
         { verdict: 'needs-context' },
+        { verdict: 'needs-context' },
+        { verdict: 'needs-context' },
+        { verdict: 'unverifiable' },
+        { verdict: 'unverifiable' },
+        { verdict: 'unverifiable' },
+        { verdict: 'unverifiable' },
+        { verdict: 'unverifiable' },
       ],
-    })
-    expect(live.correctedInaccurate).toBe(2)
-  })
+    },
+  }
 
-  it('is zero when there are no claims to reason about', () => {
-    expect(liveVerdict({ overallVerdict: 'major-issues' }).correctedInaccurate).toBe(0)
+  it('reports both the adverse flag and the inserted wording', () => {
+    expect(liveVerdict(realShape.factCheck).verdict).toBe('major-issues')
+    const ids = preflightArticle(realShape).map((i) => i.id)
+    expect(ids).toContain('fact-check-major-issues')
+    expect(ids).toContain('fact-check-tool-wording-in-text')
   })
 })

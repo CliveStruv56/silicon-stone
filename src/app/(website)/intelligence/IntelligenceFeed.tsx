@@ -18,7 +18,15 @@ import { cn } from '@/lib/utils'
 import { getPersonaLabel, PERSONAS, type PersonaSlug } from '@/lib/personas'
 import { formatDate } from '@/lib/format'
 import { track } from '@/lib/track'
+import { FeedBadge } from './FeedBadge'
 import {
+  ARTICLE_FORMATS,
+  deriveArticleFormat,
+  withFormatFields,
+  type ArticleFormat,
+} from '@/lib/article-format'
+import {
+  getFormatParam,
   getPersonaParam,
   getTierParam,
   getTopicParam,
@@ -35,6 +43,9 @@ export interface Article {
   stoneTruth?: string
   impactScore?: number
   intelligenceTier?: 'pulse' | 'briefing' | 'audit'
+  // Read only through deriveArticleFormat (src/lib/article-format.ts).
+  contentType?: string | null
+  hasVideo?: boolean | null
   publishedAt?: string
   personas?: string[]
   methodologyPillars?: string[]
@@ -134,11 +145,7 @@ function ArticleCard({ article }: { article: Article }) {
       {/* Header row */}
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
-          {article.intelligenceTier && (
-            <Badge className={cn('font-ui-mono text-[12px]', tierStyles.badge)}>
-              {article.intelligenceTier.toUpperCase()}
-            </Badge>
-          )}
+          <FeedBadge article={article} tierClassName={tierStyles.badge} className="text-[12px]" />
           {article.publishedAt && (
             <span className="text-xs text-text-muted">
               {formatDate(article.publishedAt, 'short')}
@@ -216,11 +223,7 @@ function FeaturedArticle({ article }: { article: Article }) {
         <div className="flex-1">
           {/* Header */}
           <div className="flex items-center gap-3 mb-3">
-            {article.intelligenceTier && (
-              <Badge className={cn('font-ui-mono', tierStyles.badge)}>
-                {article.intelligenceTier.toUpperCase()}
-              </Badge>
-            )}
+            <FeedBadge article={article} tierClassName={tierStyles.badge} />
             <ImpactBar score={article.impactScore} />
           </div>
 
@@ -365,6 +368,56 @@ function TierPills({
   )
 }
 
+// Same markup and keyboard behaviour as the tier row: native buttons, the
+// selected pill toggles back to "All".
+function FormatPills({
+  counts,
+  selected,
+  onChange,
+}: {
+  counts: Record<string, number>
+  selected: ArticleFormat | null
+  onChange: (format: ArticleFormat | null) => void
+}) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      <button
+        type="button"
+        onClick={() => onChange(null)}
+        className={cn(
+          'flex items-center gap-2 px-3 py-2 rounded-lg border transition-all text-sm font-medium',
+          !selected
+            ? 'bg-silicon-cyan/20 border-silicon-cyan text-silicon-cyan'
+            : 'bg-stone-charcoal/50 border-border-subtle text-text-muted hover:border-stone-teal hover:text-text-primary'
+        )}
+      >
+        <span>All Formats</span>
+        <Badge variant="secondary" className="text-xs px-1.5 py-0">{counts.all}</Badge>
+      </button>
+      {ARTICLE_FORMATS.map((format) => (
+        <button
+          key={format.value}
+          type="button"
+          onClick={() => onChange(selected === format.value ? null : format.value)}
+          className={cn(
+            'flex items-center gap-2 px-3 py-2 rounded-lg border transition-all text-sm',
+            selected === format.value
+              ? 'bg-silicon-amber/20 border-silicon-amber text-silicon-amber-strong'
+              : 'bg-stone-charcoal/50 border-border-subtle text-text-muted hover:border-stone-teal hover:text-text-primary'
+          )}
+        >
+          <span>{format.label}</span>
+          {(counts[format.value] || 0) > 0 && (
+            <Badge variant="secondary" className="text-xs px-1.5 py-0">
+              {counts[format.value]}
+            </Badge>
+          )}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 export function IntelligenceFeed({
   initialArticles,
   series,
@@ -386,6 +439,7 @@ export function IntelligenceFeed({
   const [selectedPersona, setSelectedPersona] = useState<string | null>(initialFilters?.persona ?? null)
   const [selectedTier, setSelectedTier] = useState<IntelligenceTier | null>(initialFilters?.tier ?? null)
   const [selectedTopic, setSelectedTopic] = useState<string | null>(initialFilters?.topic ?? null)
+  const [selectedFormat, setSelectedFormat] = useState<ArticleFormat | null>(initialFilters?.format ?? null)
   const [filterSheetOpen, setFilterSheetOpen] = useState(false)
   const resultsRef = useRef<HTMLElement>(null)
 
@@ -395,6 +449,7 @@ export function IntelligenceFeed({
       setSelectedPersona(getPersonaParam(params.get('persona')))
       setSelectedTier(getTierParam(params.get('tier')))
       setSelectedTopic(getTopicParam(params.get('topic')))
+      setSelectedFormat(getFormatParam(params.get('format')))
     }
 
     syncFiltersFromUrl()
@@ -418,13 +473,15 @@ export function IntelligenceFeed({
         setNow(new Date())
 
         if (nextArticles?.length) {
-          setArticles(nextArticles)
+          // A backend still on the old query sends no format fields; take them
+          // from the server render rather than lose every format badge.
+          setArticles(withFormatFields(nextArticles, initialArticles))
           return
         }
 
         if (briefingsUrl !== fallbackUrl) {
           const fallbackData = await fetchBriefings(fallbackUrl, controller.signal)
-          setArticles(getBriefingArticles(fallbackData))
+          setArticles(withFormatFields(getBriefingArticles(fallbackData), initialArticles))
           return
         }
 
@@ -436,7 +493,7 @@ export function IntelligenceFeed({
           if (briefingsUrl !== fallbackUrl) {
             try {
               const fallbackData = await fetchBriefings(fallbackUrl, controller.signal)
-              setArticles(getBriefingArticles(fallbackData))
+              setArticles(withFormatFields(getBriefingArticles(fallbackData), initialArticles))
             } catch (fallbackError) {
               if (fallbackError instanceof Error && fallbackError.name !== 'AbortError') {
                 console.error('Failed to fetch fallback articles:', fallbackError)
@@ -454,16 +511,20 @@ export function IntelligenceFeed({
 
     // Cleanup: abort fetch on unmount
     return () => controller.abort()
+    // Runs once on mount; initialArticles is the server render it merges into.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   function updateFilters(
     persona: string | null,
     tier: IntelligenceTier | null,
     topic: string | null = selectedTopic,
+    format: ArticleFormat | null = selectedFormat,
   ) {
     setSelectedPersona(persona)
     setSelectedTier(tier)
     setSelectedTopic(topic)
+    setSelectedFormat(format)
 
     const params = new URLSearchParams(window.location.search)
     if (persona) params.set('persona', persona)
@@ -472,6 +533,8 @@ export function IntelligenceFeed({
     else params.delete('tier')
     if (topic) params.set('topic', topic)
     else params.delete('topic')
+    if (format) params.set('format', format)
+    else params.delete('format')
 
     const query = params.toString()
     window.history.pushState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}`)
@@ -480,6 +543,7 @@ export function IntelligenceFeed({
       persona: persona ?? 'all',
       tier: tier ?? 'all',
       topic: topic ?? 'all',
+      format: format ?? 'all',
     })
   }
 
@@ -510,15 +574,19 @@ export function IntelligenceFeed({
     ? articles.filter((article) => article.categories?.some((category) => category.slug === selectedTopic))
     : articles
 
-  const articlesForTier = selectedTier
-    ? articlesForTopic.filter((article) => article.intelligenceTier === selectedTier)
+  const articlesForFormat = selectedFormat
+    ? articlesForTopic.filter((article) => deriveArticleFormat(article) === selectedFormat)
     : articlesForTopic
+
+  const articlesForTier = selectedTier
+    ? articlesForFormat.filter((article) => article.intelligenceTier === selectedTier)
+    : articlesForFormat
 
   const filteredArticles = selectedPersona
     ? articlesForTier.filter((article) => article.personas?.includes(selectedPersona))
     : articlesForTier
 
-  const activeFilterCount = [selectedTopic, selectedTier, selectedPersona].filter(Boolean).length
+  const activeFilterCount = [selectedTopic, selectedFormat, selectedTier, selectedPersona].filter(Boolean).length
 
   // Featured is the most recently published article; the panels beneath rank
   // by impact score (3 off anything over two months old), then by date. See
@@ -540,10 +608,20 @@ export function IntelligenceFeed({
     })
   })
 
-  const tierCounts: Record<string, number> = {
+  const formatCounts: Record<string, number> = {
     all: articlesForTopic.length,
   }
   articlesForTopic.forEach((article) => {
+    const format = deriveArticleFormat(article)
+    if (format) {
+      formatCounts[format] = (formatCounts[format] || 0) + 1
+    }
+  })
+
+  const tierCounts: Record<string, number> = {
+    all: articlesForFormat.length,
+  }
+  articlesForFormat.forEach((article) => {
     if (article.intelligenceTier) {
       tierCounts[article.intelligenceTier] = (tierCounts[article.intelligenceTier] || 0) + 1
     }
@@ -576,7 +654,7 @@ export function IntelligenceFeed({
                     archive, so leaving series out of it was not a gap in the
                     navigation but a wrong claim in the copy. */}
                 <p className="text-lg text-text-muted max-w-2xl">
-                  One library, read your way — by topic, by tier (scan the Pulse, digest the Briefing, or audit the deep analysis), by the role it serves, or as a{' '}
+                  One library, read your way — by topic, by format, by tier (scan the Pulse, digest the Briefing, or audit the deep analysis), by the role it serves, or as a{' '}
                   <Link href="/intelligence/series" className="text-stone-teal underline underline-offset-4 hover:text-stone-teal/80">
                     series
                   </Link>
@@ -655,6 +733,16 @@ export function IntelligenceFeed({
             )}
             <div>
               <div className="font-ui-mono text-xs uppercase tracking-wider text-text-muted mb-3">
+                Filter by format
+              </div>
+              <FormatPills
+                counts={formatCounts}
+                selected={selectedFormat}
+                onChange={(format) => updateFilters(selectedPersona, selectedTier, selectedTopic, format)}
+              />
+            </div>
+            <div>
+              <div className="font-ui-mono text-xs uppercase tracking-wider text-text-muted mb-3">
                 Filter by tier
               </div>
               <TierPills
@@ -711,7 +799,7 @@ export function IntelligenceFeed({
               {activeFilterCount > 0 && (
                 <button
                   type="button"
-                  onClick={() => updateFilters(null, null, null)}
+                  onClick={() => updateFilters(null, null, null, null)}
                   className="text-sm text-text-muted transition-colors hover:text-text-primary"
                 >
                   Clear all
@@ -731,6 +819,16 @@ export function IntelligenceFeed({
                 />
               </div>
             )}
+            <div>
+              <div className="font-ui-mono text-xs uppercase tracking-wider text-text-muted mb-3">
+                Format
+              </div>
+              <FormatPills
+                counts={formatCounts}
+                selected={selectedFormat}
+                onChange={(format) => updateFilters(selectedPersona, selectedTier, selectedTopic, format)}
+              />
+            </div>
             <div>
               <div className="font-ui-mono text-xs uppercase tracking-wider text-text-muted mb-3">
                 Tier

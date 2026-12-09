@@ -5,6 +5,15 @@ import { parseYouTubeId } from '@/lib/youtube'
 import { badgeLabel } from '@/lib/content-types'
 import { COVERAGE_PLACEMENTS } from '@/lib/advisory/coverage-placement'
 import { ClaimCheckInput } from '../components/ClaimCheckInput'
+import { FactCheckReportInput } from '../components/FactCheckReportInput'
+import {
+  CLAIM_VERDICT_LABELS,
+  OVERALL_VERDICT_LABELS,
+  SOURCE_BASIS_LABELS,
+  STANDING_LINE,
+  claimVerdictLabel,
+  optionList,
+} from '@/lib/fact-check-labels'
 import { ImagePromptsInput } from '../components/ImagePromptsInput'
 import { CitationsInput } from '../components/CitationsInput'
 
@@ -682,14 +691,13 @@ export const article = defineType({
     defineField({
       group: 'factCheck',
       name: 'factCheck',
-      title: 'Fact Check',
+      title: 'Fact Check (automated second opinion)',
       description:
-        'Machine-generated verification report from the "Run fact-check" document action. ' +
-        'Each claim is checked against fresh web searches of primary sources. Advisory only — ' +
-        'never blocks publishing. Edit a Suggested Revision if needed, then use ' +
-        '"Insert into article" on the claim to apply it to the body.',
+        'Flags from the "Run fact-check" document action. ' + STANDING_LINE +
+        ' Advisory only: it never changes the article or the Sources list, and never blocks publishing.',
       type: 'object',
       options: { collapsible: true, collapsed: false },
+      components: { input: FactCheckReportInput },
       fields: [
         defineField({
           name: 'status',
@@ -716,31 +724,25 @@ export const article = defineType({
         defineField({ name: 'error', title: 'Error', type: 'text', rows: 2, readOnly: true }),
         defineField({
           name: 'overallVerdict',
-          title: 'Overall Verdict',
+          title: 'Overall (the tool’s view)',
           type: 'string',
           readOnly: true,
-          options: {
-            list: [
-              { title: 'Clean', value: 'clean' },
-              { title: 'Minor issues', value: 'minor-issues' },
-              { title: 'Major issues', value: 'major-issues' },
-              { title: 'Mostly unverifiable', value: 'unverifiable' },
-            ],
-          },
+          // Labels only: the stored values are unchanged, so old reports read the same.
+          options: { list: optionList(OVERALL_VERDICT_LABELS) },
         }),
-        defineField({ name: 'summary', title: 'Summary', type: 'text', rows: 4, readOnly: true }),
+        defineField({ name: 'summary', title: 'Summary (the tool’s)', type: 'text', rows: 4, readOnly: true }),
         defineField({
           name: 'counts',
-          title: 'Verdict Counts',
+          title: 'Counts (the tool’s verdicts)',
           type: 'object',
           readOnly: true,
           fields: [
-            defineField({ name: 'total', title: 'Total', type: 'number' }),
-            defineField({ name: 'accurate', title: 'Accurate', type: 'number' }),
-            defineField({ name: 'inaccurate', title: 'Inaccurate', type: 'number' }),
-            defineField({ name: 'outdated', title: 'Outdated', type: 'number' }),
-            defineField({ name: 'needsContext', title: 'Needs Context', type: 'number' }),
-            defineField({ name: 'unverifiable', title: 'Unverifiable', type: 'number' }),
+            defineField({ name: 'total', title: 'Claims looked at', type: 'number' }),
+            defineField({ name: 'accurate', title: CLAIM_VERDICT_LABELS.accurate, type: 'number' }),
+            defineField({ name: 'inaccurate', title: CLAIM_VERDICT_LABELS.inaccurate, type: 'number' }),
+            defineField({ name: 'outdated', title: CLAIM_VERDICT_LABELS.outdated, type: 'number' }),
+            defineField({ name: 'needsContext', title: CLAIM_VERDICT_LABELS['needs-context'], type: 'number' }),
+            defineField({ name: 'unverifiable', title: CLAIM_VERDICT_LABELS.unverifiable, type: 'number' }),
           ],
         }),
         defineField({
@@ -765,72 +767,124 @@ export const article = defineType({
                   name: 'originalText',
                   title: 'Original Text',
                   description:
-                    'The exact passage from the article this claim came from — used by "Insert into article" to find and replace it.',
+                    'The exact passage from the article this claim came from, so you can find it in the body.',
                   type: 'text',
                   rows: 3,
                   readOnly: true,
                 }),
                 defineField({
                   name: 'verdict',
-                  title: 'Verdict',
+                  title: 'Tool’s verdict',
                   type: 'string',
                   readOnly: true,
-                  options: {
-                    list: [
-                      { title: 'Accurate', value: 'accurate' },
-                      { title: 'Inaccurate', value: 'inaccurate' },
-                      { title: 'Outdated', value: 'outdated' },
-                      { title: 'Needs context', value: 'needs-context' },
-                      { title: 'Unverifiable', value: 'unverifiable' },
-                    ],
-                  },
+                  // Labels only (6 December 2026): the tool's opinion, never a finding.
+                  options: { list: optionList(CLAIM_VERDICT_LABELS) },
                 }),
                 defineField({
                   name: 'confidence',
-                  title: 'Confidence',
+                  title: 'Tool’s confidence',
                   type: 'string',
                   readOnly: true,
                   options: { list: ['high', 'medium', 'low'] },
                 }),
-                defineField({ name: 'evidence', title: 'Evidence', type: 'text', rows: 3, readOnly: true }),
+                defineField({
+                  // Added 6 December 2026; older reports do not have it.
+                  name: 'sourceBasis',
+                  title: 'Kind of source the verdict rests on',
+                  description:
+                    'What the tool says its verdict rests on. Only a primary source can support "possibly inaccurate" ' +
+                    'or "possibly out of date"; anything less is held back to "could not confirm".',
+                  type: 'string',
+                  readOnly: true,
+                  options: { list: optionList(SOURCE_BASIS_LABELS) },
+                }),
+                defineField({
+                  name: 'heldBackFrom',
+                  title: 'Tool’s first reading, held back (no primary source)',
+                  description:
+                    'The verdict the tool reached before it was held back because it had no primary source for it.',
+                  type: 'string',
+                  readOnly: true,
+                  hidden: ({ value }) => !value,
+                  options: { list: optionList(CLAIM_VERDICT_LABELS) },
+                }),
+                defineField({ name: 'evidence', title: 'Tool’s reasoning', type: 'text', rows: 3, readOnly: true }),
+                defineField({
+                  name: 'issue',
+                  title: 'What the tool thinks is wrong (reviewer note, not article text)',
+                  description:
+                    'A note for the fact-checker. It is not wording for the article and must not be pasted into it.',
+                  type: 'text',
+                  rows: 3,
+                  readOnly: true,
+                  hidden: ({ value }) => !value,
+                }),
+                defineField({
+                  // Written by the fact-check run instead of the Sources list,
+                  // which it no longer touches (Clive, 24 Nov 2026). Read-only,
+                  // with no add button: an editor who wants one types it into
+                  // Sources / Citations after checking it.
+                  name: 'suggestedSources',
+                  title: 'Checker-suggested sources (not on the Sources list)',
+                  description:
+                    'Sources the checker proposed for this claim, taken from the search results it was given. ' +
+                    'Nobody has checked them and readers do not see them. To cite one, open it, confirm it ' +
+                    'supports the sentence, then add it to Sources / Citations yourself.',
+                  type: 'array',
+                  readOnly: true,
+                  of: [
+                    defineArrayMember({
+                      type: 'object',
+                      name: 'suggestedSource',
+                      fields: [
+                        defineField({ name: 'title', title: 'Title', type: 'string' }),
+                        defineField({ name: 'url', title: 'URL', type: 'url' }),
+                        defineField({ name: 'publisher', title: 'Publisher', type: 'string' }),
+                      ],
+                      preview: { select: { title: 'title', subtitle: 'url' } },
+                    }),
+                  ],
+                }),
                 defineField({
                   name: 'sourceUrls',
-                  title: 'Source URLs',
+                  title: 'Sources the tool relied on',
                   type: 'array',
                   readOnly: true,
                   of: [defineArrayMember({ type: 'url' })],
                 }),
                 defineField({
                   name: 'suggestedRevision',
-                  title: 'Suggested Revision',
+                  title: 'Older reports only: the tool’s suggested wording (not for publication)',
                   description:
-                    'Proposed corrected wording. Edit it here if needed, then click "Insert into article" below to replace the original passage in the body.',
+                    'Reports before 6 December 2026 held proposed wording; new ones hold only a reviewer note. ' +
+                    'Studio cannot insert this into the article. Do not paste it: have the flag ruled on, then write your own sentence.',
                   type: 'text',
                   rows: 3,
+                  readOnly: true,
+                  hidden: ({ value }) => !value,
                 }),
                 defineField({
                   name: 'applied',
-                  title: 'Applied',
-                  description: 'Set automatically when the revision is inserted into the body.',
+                  title: 'Older reports only: tool wording was inserted into the body',
+                  description:
+                    'Set by the retired "Insert into article" button; nothing sets it now. It does not mean the flag was dealt with: ' +
+                    'the tool’s wording went into the body and nobody has ruled on it.',
                   type: 'boolean',
                   readOnly: true,
+                  hidden: ({ value }) => !value,
                 }),
               ],
               preview: {
                 select: { title: 'claim', verdict: 'verdict', confidence: 'confidence', applied: 'applied' },
                 prepare({ title, verdict, confidence, applied }) {
-                  const mark =
-                    verdict === 'accurate' ? '✓'
-                    : verdict === 'inaccurate' ? '✗'
-                    : verdict === 'outdated' ? '⏱'
-                    : verdict === 'needs-context' ? '◐'
-                    : '?'
+                  // No tick: "no issue found by the tool" is not a verified claim.
+                  const mark = verdict === 'accurate' ? '○' : '⚑'
                   const status = applied
-                    ? ' · revision applied'
+                    ? ' · tool wording was inserted (older report), not ruled on'
                     : confidence ? ` · ${confidence} confidence` : ''
                   return {
                     title: `${mark} ${title ?? ''}`,
-                    subtitle: `${verdict ?? '—'}${status}`,
+                    subtitle: `${claimVerdictLabel(verdict)}${status}`,
                   }
                 },
               },

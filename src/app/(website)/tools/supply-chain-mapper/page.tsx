@@ -16,7 +16,7 @@ import { ToolSubscribeCard } from '@/components/tools/ToolSubscribeCard'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { MapFilters, MapLegend } from '@/components/tools/MapFilters'
+import { MapFilters } from '@/components/tools/MapFilters'
 import {
   SUPPLY_CHAIN_NODES,
   SUPPLY_CHAIN_CONNECTIONS,
@@ -28,9 +28,16 @@ import {
   getUpstreamNodes,
   getDownstreamNodes,
   getNodeRiskProfile,
-  getScenarioAdjustedScore,
+  getExposureBreakdown,
   getTopExposureNodes,
-  scoreNodeForExposure,
+  getRunGuidance,
+  formatScore,
+  formatReviewDate,
+  CHIP_EXPOSURE_OPTIONS,
+  SOURCING_OPTIONS,
+  GEOGRAPHY_OPTIONS,
+  EDITORIAL_SCORE_NOTE,
+  PANEL_SOURCE_FOOTER,
   NODE_COLORS,
   RISK_COLORS,
   CONNECTION_COLORS,
@@ -45,6 +52,7 @@ import {
   type IndustrySector,
   type SourcingFlexibility,
 } from '@/lib/supply-chain-data'
+import { HowTheScoresWork } from '@/components/tools/SupplyChainScoreNote'
 import { supplyChainMapperMarkdown } from '@/lib/tools-markdown'
 import { MODULES } from '@/lib/offering'
 import {
@@ -76,26 +84,6 @@ const SupplyChainMap = dynamic(
   }
 )
 
-const CHIP_EXPOSURE_OPTIONS: { value: ChipExposure; label: string }[] = [
-  { value: 'ai-accelerators', label: 'AI accelerators / GPUs' },
-  { value: 'automotive-mcus', label: 'Automotive electronics' },
-  { value: 'industrial-control', label: 'Industrial control systems' },
-  { value: 'networking', label: 'Networking / infrastructure' },
-  { value: 'consumer-devices', label: 'Consumer devices' },
-]
-
-const SOURCING_OPTIONS: { value: SourcingFlexibility; label: string }[] = [
-  { value: 'single-source', label: 'Single-source or unclear' },
-  { value: 'dual-source', label: 'Dual-source for key parts' },
-  { value: 'multi-source', label: 'Multi-source with qualified alternates' },
-]
-
-const GEOGRAPHY_OPTIONS = [
-  { value: 'europe', label: 'Europe-facing operations' },
-  { value: 'asia', label: 'Asia-heavy supply base' },
-  { value: 'global', label: 'Global / mixed exposure' },
-]
-
 /**
  * The paid step up from this tool, read from the catalogue so the hero, the
  * snapshot footer and the button cannot name or link it differently from
@@ -105,7 +93,7 @@ const FOLLOW_ON_MODULE = MODULES.find(m => m.id === 'manufacturing-exposure')!
 
 const HOW_IT_WORKS = [
   { title: 'Set your context', body: 'Industry, critical chip class, sourcing posture and supply footprint.' },
-  { title: 'Choose a scenario', body: 'Baseline, Taiwan disruption, EUV constraint, HBM shortage or export-control escalation.' },
+  { title: 'Choose a scenario', body: 'Baseline, Taiwan supply interruption, EUV constraint, HBM shortage or export-control escalation.' },
   { title: 'Read the ranking', body: 'The chokepoints that matter most to your profile, scored and linked to what they depend on.' },
   { title: 'Take the snapshot', body: 'Highest exposures, first response moves and procurement questions, copied or printed.' },
 ]
@@ -151,13 +139,17 @@ export default function SupplyChainMapperPage() {
     return getTopExposureNodes(exposureProfile, selectedScenarioId, 5)
   }, [exposureProfile, selectedScenarioId])
 
+  /* Questions, mitigation moves and signals come from the nodes that rank top
+     in this run, taken in turn, so the snapshot follows the scenario and the
+     profile rather than repeating the first node's list. */
+  const runGuidance = useMemo(() => getRunGuidance(topExposureNodes, 3), [topExposureNodes])
+  const topNodeIds = useMemo(() => topExposureNodes.map(node => node.id), [topExposureNodes])
+
   const selectedNodeRiskProfile = selectedNode ? getNodeRiskProfile(selectedNode) : null
-  const selectedNodeScenarioScore = selectedNode
-    ? getScenarioAdjustedScore(selectedNode, selectedScenarioId)
+  const selectedNodeBreakdown = selectedNode
+    ? getExposureBreakdown(selectedNode, exposureProfile, selectedScenarioId)
     : null
-  const selectedNodeExposureScore = selectedNode
-    ? scoreNodeForExposure(selectedNode, exposureProfile, selectedScenarioId)
-    : null
+  const selectedNodeExposureScore = selectedNodeBreakdown?.score ?? null
 
   // Filter nodes based on active filters
   const filteredNodes = useMemo(() => {
@@ -205,7 +197,7 @@ export default function SupplyChainMapperPage() {
     for (const conn of visibleConnections) {
       const fromNode = getNodeById(conn.from)
       const toNode = getNodeById(conn.to)
-      if (!fromNode || !toNode) continue
+      if (!fromNode?.coordinates || !toNode?.coordinates) continue // a non-geographic node has no line on the map
 
       const isHighlighted = highlightedConnections.has(`${conn.from}-${conn.to}`)
 
@@ -213,6 +205,8 @@ export default function SupplyChainMapperPage() {
         type: 'Feature',
         properties: {
           id: `${conn.from}-${conn.to}`,
+          from: conn.from,
+          to: conn.to,
           type: conn.type,
           highlighted: isHighlighted,
           color: CONNECTION_COLORS[conn.type],
@@ -316,7 +310,9 @@ export default function SupplyChainMapperPage() {
         </section>
 
         {/* Main Content */}
-        <section className="mx-auto max-w-7xl px-6 py-8 lg:px-8">
+        {/* Wider than the hero at 2xl so the map reads on a 1080p screen
+            recording; below 2xl it keeps the site's usual width. */}
+        <section className="mx-auto max-w-7xl px-6 py-8 lg:px-8 2xl:max-w-[1600px]">
           <div className="mb-6 grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
             <Card className="bg-stone-charcoal border-border-subtle py-5">
               <CardHeader className="pb-0">
@@ -457,9 +453,11 @@ export default function SupplyChainMapperPage() {
             />
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* Map Container */}
-            <div className="lg:col-span-2 bg-stone-charcoal/50 border border-border-subtle rounded-xl overflow-hidden relative h-[400px] md:h-[600px]">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+            {/* Map Container. The filter row above doubles as the legend (type
+                colours and risk rings), so no legend box sits on the map: on a
+                phone it used to cover half of it. */}
+            <div className="bg-stone-charcoal/50 border border-border-subtle rounded-xl overflow-hidden relative h-[420px] md:h-[600px] 2xl:h-[680px]">
               <SupplyChainMap
                 connectionsGeoJSON={connectionsGeoJSON}
                 filteredNodes={filteredNodes}
@@ -467,14 +465,10 @@ export default function SupplyChainMapperPage() {
                 connectedNodeIds={connectedNodeIds}
                 exposureProfile={exposureProfile}
                 selectedScenarioId={selectedScenarioId}
+                labelledNodeIds={topNodeIds}
                 onSelectNode={handleSelectNode}
               />
               <Tooltip id="map-tooltip" />
-
-              {/* Legend */}
-              <div className="absolute bottom-4 left-4">
-                <MapLegend />
-              </div>
 
               {/* Stats */}
               <div className="absolute top-4 left-4 bg-stone-charcoal/90 rounded-lg px-3 py-2 text-xs text-text-muted">
@@ -486,7 +480,7 @@ export default function SupplyChainMapperPage() {
             </div>
 
             {/* Details Panel */}
-            <div className="lg:col-span-1">
+            <div>
               <Card className="mb-4 bg-stone-charcoal border-border-subtle py-5">
                 <CardHeader className="pb-0">
                   <CardTitle className="flex items-center gap-2 text-sm uppercase tracking-wider text-text-muted">
@@ -494,7 +488,7 @@ export default function SupplyChainMapperPage() {
                     Top Exposure Nodes
                   </CardTitle>
                   <CardDescription>
-                    {getIndustrySectorLabel(exposureProfile.industry)} under {selectedScenario.name.toLowerCase()} conditions.
+                    {getIndustrySectorLabel(exposureProfile.industry)} under {selectedScenario.name} conditions.
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-2">
@@ -506,7 +500,7 @@ export default function SupplyChainMapperPage() {
                     >
                       <div className="flex items-center justify-between gap-3">
                         <span className="text-sm font-medium text-text-primary">{node.name}</span>
-                        <span className="font-mono text-sm text-silicon-amber-strong">{node.exposureScore}/10</span>
+                        <span className="font-mono text-sm text-silicon-amber-strong">{formatScore(node.exposureScore)}/10</span>
                       </div>
                       <div className="mt-1 flex items-center gap-2 text-xs text-text-muted">
                         <span
@@ -517,6 +511,12 @@ export default function SupplyChainMapperPage() {
                       </div>
                     </button>
                   ))}
+                  <p className="pt-1 text-xs leading-relaxed text-text-muted">
+                    {EDITORIAL_SCORE_NOTE}{' '}
+                    <a href="#how-the-scores-work" className="text-stone-teal underline underline-offset-4">
+                      How the scores work
+                    </a>
+                  </p>
                 </CardContent>
               </Card>
 
@@ -604,7 +604,7 @@ export default function SupplyChainMapperPage() {
                           <h4 className="text-sm font-semibold text-text-muted uppercase tracking-wider mb-2">
                             Analysis
                           </h4>
-                          <p className="text-text-primary">{selectedNode.details}</p>
+                          <p className="whitespace-pre-line text-text-primary">{selectedNode.details}</p>
                         </div>
 
                         {selectedNode.marketShare && (
@@ -616,14 +616,24 @@ export default function SupplyChainMapperPage() {
 
                         <div className="grid grid-cols-2 gap-2">
                           <div className="rounded-lg border border-border-subtle bg-surface-elevated px-3 py-2">
-                            <span className="text-xs uppercase text-text-muted">Scenario Score</span>
-                            <p className="font-mono text-2xl text-silicon-amber-strong">{selectedNodeScenarioScore}/10</p>
+                            <span className="text-xs uppercase text-text-muted">Scenario Pressure</span>
+                            <p className="font-mono text-2xl text-silicon-amber-strong">
+                              {selectedNodeBreakdown ? formatScore(selectedNodeBreakdown.scenarioPressure) : '–'}/10
+                            </p>
                           </div>
                           <div className="rounded-lg border border-border-subtle bg-surface-elevated px-3 py-2">
                             <span className="text-xs uppercase text-text-muted">Your Exposure</span>
-                            <p className="font-mono text-2xl text-stone-teal">{selectedNodeExposureScore}/10</p>
+                            <p className="font-mono text-2xl text-stone-teal">
+                              {selectedNodeExposureScore != null ? formatScore(selectedNodeExposureScore) : '–'}/10
+                            </p>
                           </div>
                         </div>
+                        <p className="text-xs leading-relaxed text-text-muted">
+                          {EDITORIAL_SCORE_NOTE}{' '}
+                          <a href="#how-the-scores-work" className="text-stone-teal underline underline-offset-4">
+                            How the scores work
+                          </a>
+                        </p>
 
                         {selectedNodeRiskProfile && (
                           <div className="space-y-2 rounded-lg border border-border-subtle bg-surface-elevated p-3">
@@ -652,13 +662,15 @@ export default function SupplyChainMapperPage() {
 
                       {/* Column 2: what happens if it fails and what to do */}
                       <div className="space-y-4">
-                        <div className="bg-alert-red/10 border border-alert-red/20 p-4 rounded-lg">
-                          <h4 className="text-sm font-semibold text-alert-red uppercase tracking-wider mb-2 flex items-center gap-2">
-                            <AlertTriangle className="w-4 h-4" />
-                            Failure Impact
-                          </h4>
-                          <p className="text-text-primary">{selectedNode.impact}</p>
-                        </div>
+                        {selectedNode.impact && (
+                          <div className="bg-alert-red/10 border border-alert-red/20 p-4 rounded-lg">
+                            <h4 className="text-sm font-semibold text-alert-red uppercase tracking-wider mb-2 flex items-center gap-2">
+                              <AlertTriangle className="w-4 h-4" />
+                              Failure Impact
+                            </h4>
+                            <p className="text-text-primary">{selectedNode.impact}</p>
+                          </div>
+                        )}
 
                         {(selectedNode.leadTime || selectedNode.substitutability) && (
                           <div className="grid gap-2">
@@ -720,7 +732,7 @@ export default function SupplyChainMapperPage() {
                             </h4>
                             <div className="flex flex-wrap gap-2">
                               {selectedNode.signalsToWatch.map(item => (
-                                <Badge key={item} variant="outline" className="border-border-subtle text-text-muted">
+                                <Badge key={item} variant="outline" className="h-auto max-w-full shrink overflow-visible whitespace-normal rounded-lg border-border-subtle py-1 text-left text-text-muted">
                                   {item}
                                 </Badge>
                               ))}
@@ -789,8 +801,29 @@ export default function SupplyChainMapperPage() {
                         <div className="border-t border-border-subtle pt-3">
                           <div className="mb-2 flex items-center justify-between text-xs text-text-muted">
                             <span>Evidence</span>
-                            <span>{selectedNode.confidence ?? 'Medium'} confidence · reviewed {selectedNode.lastReviewed ?? '2026-05-11'}</span>
+                            {/* Each node's own date: re-checking one node moves only its stamp. */}
+                            <span>{selectedNode.confidence ?? 'Medium'} confidence · last reviewed {formatReviewDate(selectedNode.lastReviewed)}</span>
                           </div>
+                          {selectedNode.claimSources?.length ? (
+                            <ul className="mb-2 space-y-1.5">
+                              {selectedNode.claimSources.map(source => (
+                                <li key={`${source.claim}-${source.url}`} className="text-xs text-text-muted">
+                                  <span className="text-text-primary">{source.claim}</span>
+                                  {' · '}
+                                  <a
+                                    href={source.url}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="inline-flex items-center gap-1 text-stone-teal hover:text-silicon-amber-strong"
+                                  >
+                                    <ExternalLink className="w-3 h-3" />
+                                    {source.title ?? source.publisher}
+                                  </a>
+                                  {source.title ? `, ${source.publisher}, ${source.date}` : `, ${source.date}`}
+                                </li>
+                              ))}
+                            </ul>
+                          ) : null}
                           {selectedNode.evidence?.length ? (
                             <div className="space-y-1">
                               {selectedNode.evidence.map(source => (
@@ -806,9 +839,12 @@ export default function SupplyChainMapperPage() {
                                 </a>
                               ))}
                             </div>
-                          ) : (
+                          ) : selectedNode.claimSources?.length ? null : (
                             <p className="text-xs text-text-muted">Curated Silicon & Stone assessment. Source references pending detailed review.</p>
                           )}
+                          {selectedNode.claimSources?.length ? (
+                            <p className="mt-3 text-xs leading-relaxed text-text-muted">{PANEL_SOURCE_FOOTER}</p>
+                          ) : null}
                         </div>
                       </div>
                     </CardContent>
@@ -824,8 +860,14 @@ export default function SupplyChainMapperPage() {
                 <div>
                   <CardTitle className="text-text-primary">Exposure Report Snapshot</CardTitle>
                   <CardDescription>
-                    A concise starting point for the supply-chain conversation. Scores are directional and designed to identify where to ask better questions.
+                    A concise starting point for the supply-chain conversation. Scores are editorial judgements by Silicon & Stone, not measurements.
                   </CardDescription>
+                  <p className="mt-2 text-sm text-text-muted">
+                    {EDITORIAL_SCORE_NOTE}{' '}
+                    <a href="#how-the-scores-work" className="text-stone-teal underline underline-offset-4">
+                      How the scores work
+                    </a>
+                  </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <CopyMarkdownButton
@@ -854,41 +896,45 @@ export default function SupplyChainMapperPage() {
               <div>
                 <h3 className="mb-2 text-xs uppercase tracking-wider text-text-muted">Highest Exposure</h3>
                 <div className="space-y-2">
-                  {topExposureNodes.slice(0, 3).map(node => (
+                  {/* All five, so the snapshot matches the ranking list above. */}
+                  {topExposureNodes.map(node => (
                     <div key={node.id} className="rounded-md border border-border-subtle bg-surface-elevated px-3 py-2">
                       <div className="flex items-center justify-between gap-3">
                         <span className="text-sm font-medium text-text-primary">{node.name}</span>
-                        <span className="font-mono text-sm text-silicon-amber-strong">{node.exposureScore}/10</span>
+                        <span className="font-mono text-sm text-silicon-amber-strong">{formatScore(node.exposureScore)}/10</span>
                       </div>
-                      <p className="mt-1 text-xs text-text-muted">{node.impact}</p>
+                      {node.impact && <p className="mt-1 text-xs text-text-muted">{node.impact}</p>}
                     </div>
                   ))}
                 </div>
               </div>
 
-              <div>
-                <h3 className="mb-2 text-xs uppercase tracking-wider text-text-muted">First Response Moves</h3>
-                <ul className="space-y-2">
-                  {selectedScenario.responseMoves.map(move => (
-                    <li key={move} className="rounded-md border border-border-subtle px-3 py-2 text-sm text-text-primary">
-                      {move}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <div>
-                <h3 className="mb-2 text-xs uppercase tracking-wider text-text-muted">Questions For Procurement</h3>
-                <ul className="space-y-2">
-                  {topExposureNodes
-                    .flatMap(node => node.supplierQuestions ?? [])
-                    .slice(0, 3)
-                    .map(question => (
-                      <li key={question} className="rounded-md bg-surface-elevated px-3 py-2 text-sm text-text-primary">
-                        {question}
+              <div className="space-y-5">
+                <div>
+                  <h3 className="mb-2 text-xs uppercase tracking-wider text-text-muted">First Response Moves</h3>
+                  <ul className="space-y-2">
+                    {selectedScenario.responseMoves.map(move => (
+                      <li key={move} className="rounded-md border border-border-subtle px-3 py-2 text-sm text-text-primary">
+                        {move}
                       </li>
                     ))}
-                </ul>
+                  </ul>
+                </div>
+                <div>
+                  <h3 className="mb-2 text-xs uppercase tracking-wider text-text-muted">Mitigation Moves For These Nodes</h3>
+                  <AttributedList items={runGuidance.mitigationMoves} />
+                </div>
+              </div>
+
+              <div className="space-y-5">
+                <div>
+                  <h3 className="mb-2 text-xs uppercase tracking-wider text-text-muted">Questions For Procurement</h3>
+                  <AttributedList items={runGuidance.supplierQuestions} filled />
+                </div>
+                <div>
+                  <h3 className="mb-2 text-xs uppercase tracking-wider text-text-muted">Signals To Watch</h3>
+                  <AttributedList items={runGuidance.signalsToWatch} />
+                </div>
               </div>
             </CardContent>
             {/* The highest-intent placement on the page: the reader has a
@@ -908,6 +954,10 @@ export default function SupplyChainMapperPage() {
             the subscribe card and a button that sent the reader to the Drift
             Retainer, so the one call to action visible after the result pointed
             at the wrong product and the right one was a screen further down. */}
+        <section className="mx-auto max-w-7xl px-6 pb-8 lg:px-8 2xl:max-w-[1600px]">
+          <HowTheScoresWork />
+        </section>
+
         <FollowOnBriefing toolName="Supply Chain Mapper" />
         <FollowOnModule moduleId="manufacturing-exposure" />
 
@@ -935,5 +985,29 @@ export default function SupplyChainMapperPage() {
         resultLabel="the printable brief"
       />
     </div>
+  )
+}
+
+/** A guidance list where each line names the top-ranked node it came from. */
+function AttributedList({ items, filled = false }: { items: { text: string; nodeId: string; nodeName: string }[]; filled?: boolean }) {
+  if (items.length === 0) {
+    return (
+      <p className="text-sm text-text-muted">
+        The nodes ranked top here have no detailed notes yet. Start with second sources and allocation rights.
+      </p>
+    )
+  }
+  return (
+    <ul className="space-y-2">
+      {items.map(item => (
+        <li
+          key={`${item.nodeId}-${item.text}`}
+          className={`rounded-md px-3 py-2 text-sm text-text-primary ${filled ? 'bg-surface-elevated' : 'border border-border-subtle'}`}
+        >
+          {item.text}
+          <span className="mt-0.5 block text-xs text-text-muted">{item.nodeName}</span>
+        </li>
+      ))}
+    </ul>
   )
 }

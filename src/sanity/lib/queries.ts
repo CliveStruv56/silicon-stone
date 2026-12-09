@@ -711,6 +711,8 @@ export const BRIEFINGS_QUERY = defineQuery(`
     stoneTruth,
     impactScore,
     intelligenceTier,
+    contentType,
+    "hasVideo": defined(video.url),
     publishedAt,
     personas,
     methodologyPillars,

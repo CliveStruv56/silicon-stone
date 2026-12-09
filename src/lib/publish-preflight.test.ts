@@ -156,12 +156,11 @@ describe('preflightArticle', () => {
     expect(issues[0].severity).toBe('warning')
   })
 
-  it('warns when a contradicted claim was revised but not re-checked', () => {
-    // Found on a real draft, 2026-08-23. One inaccurate claim applied, three
-    // needs-context claims outstanding: the recomputed verdict is minor-issues
-    // (not warned on, deliberately) and `addressed` is false (claims remain), so
-    // every branch fell through and the dialog said nothing about an article
-    // carrying an unverified correction to a factual error.
+  it('keeps the adverse warning and adds one for inserted tool wording', () => {
+    // Found on a real draft, 2026-08-23: one inaccurate claim whose suggestion
+    // was inserted, needs-context claims left alone. An inserted suggestion is
+    // the tool's wording in the body, not a resolution (6 December 2026), so the
+    // adverse verdict stands and the insertion is reported on its own.
     const issues = preflightArticle(
       cleanArticle({
         factCheck: {
@@ -175,29 +174,17 @@ describe('preflightArticle', () => {
         },
       }),
     )
-    expect(issues.map((i) => i.id)).toContain('fact-check-corrected-not-rechecked')
-    expect(issues[0].severity).toBe('warning')
+    expect(issues.map((i) => i.id)).toEqual([
+      'fact-check-major-issues',
+      'fact-check-tool-wording-in-text',
+    ])
+    expect(issues.every((i) => i.severity === 'warning')).toBe(true)
   })
 
-  it('prefers that warning to the stale-report one, which it implies', () => {
-    // Every flagged claim addressed AND one of them contradicted: both branches
-    // are true, and the sharper message wins because it says why it matters.
-    const issues = preflightArticle(
-      cleanArticle({
-        factCheck: {
-          status: 'completed',
-          overallVerdict: 'major-issues',
-          claims: [{ verdict: 'inaccurate', applied: true }],
-        },
-      }),
-    )
-    expect(issues.map((i) => i.id)).toEqual(['fact-check-corrected-not-rechecked'])
-  })
-
-  it('still says nothing when the applied revision was to a lesser claim', () => {
-    // The noise test. Warning on every applied needs-context revision would put
-    // the dialog in front of the editor on nearly every publish, which is how a
-    // control gets routed around.
+  it('warns about inserted tool wording on a lesser claim too', () => {
+    // This used to be the noise test ("1 revision applied" was reported only as
+    // staleness). Nothing sets `applied` any more, so this fires only on old
+    // reports, where the tool's wording really is in the body.
     const issues = preflightArticle(
       cleanArticle({
         factCheck: {
@@ -207,7 +194,7 @@ describe('preflightArticle', () => {
         },
       }),
     )
-    expect(issues.map((i) => i.id)).toEqual(['fact-check-stale'])
+    expect(issues.map((i) => i.id)).toEqual(['fact-check-tool-wording-in-text'])
   })
 
   it('does not warn on clean or minor-issues verdicts', () => {

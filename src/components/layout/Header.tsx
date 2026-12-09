@@ -30,6 +30,9 @@ const primaryNavigation: NavItem[] = [
       // Ordered reading paths. The feed ranks by impact; a series is the same
       // archive in the order the argument was built.
       { name: 'Series', href: '/intelligence/series' },
+      // Friday's film and its summary, which the feed alone let readers lose
+      // among the briefings (owner decision, 4 December 2026).
+      { name: 'Practical Move', href: '/practical-move' },
       // The free email guide. It used to live at /atlantic-drift, which
       // collided with the *content category* of that name
       // (/analysis/category/atlantic-drift) and with the newsletter the brand

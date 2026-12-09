@@ -146,8 +146,8 @@ export function preflightArticle(doc: PreflightDocument): PreflightIssue[] {
   }
 
   const status = doc.factCheck?.status
-  // Derived, not read: overallVerdict is frozen at the end of the run and does
-  // not move when the editor applies a revision. See fact-check-verdict.ts.
+  // Derived from the claims, not read from overallVerdict. See
+  // fact-check-verdict.ts for why an applied claim is not a resolved one.
   const live = liveVerdict(doc.factCheck ?? {})
   const verdict = live.verdict
 
@@ -162,56 +162,39 @@ export function preflightArticle(doc: PreflightDocument): PreflightIssue[] {
             ? 'The last fact-check failed'
             : 'No fact-check has been run',
       detail:
-        'The "Run fact-check" action verifies each checkable claim against fresh ' +
-        'searches of primary sources. It is advisory, and there are pieces that do ' +
+        'The "Run fact-check" action is an automated second opinion: it flags claims ' +
+        'for the fact-checker to rule on. It is advisory, and there are pieces that do ' +
         'not need it — but this one has not been checked.',
     })
-  } else if (verdict === 'major-issues' && (!live.derived || live.outstanding > 0)) {
+  } else if (verdict === 'major-issues') {
     issues.push({
       id: 'fact-check-major-issues',
       severity: 'warning',
-      title: !live.derived
-        ? 'The fact-check found major issues'
-        : live.outstanding === 1
-          ? 'The fact-check found major issues — 1 claim still to address'
-          : `The fact-check found major issues — ${live.outstanding} claims still to address`,
+      title: 'The Studio check flagged a claim as possibly inaccurate',
       detail:
-        'At least one claim was contradicted by the evidence. Open the Fact Check ' +
-        'panel, apply the suggested revisions, and re-run before publishing.',
+        'These are flags from an automated second opinion, not findings; the tool ' +
+        'reads short search snippets and can be wrong. Use "Copy flags for the ' +
+        'fact-checker" in the Fact Check tab and have each flag ruled on against the ' +
+        'research pack and primary sources. Do not change the article on the tool’s word.',
     })
-  } else if (live.correctedInaccurate > 0) {
-    // The case that used to fall between every branch. The verdict is no longer
-    // major because the contradicted claim was applied, and `addressed` is false
-    // because other claims are still outstanding — so nothing was said at all
-    // about an article carrying an unverified correction to a factual error.
-    // Deliberately louder than the stale-report warning and checked ahead of it:
-    // this one implies staleness and adds why it matters.
+  }
+
+  // Old reports only: the retired "Insert into article" button put the tool's
+  // own wording into the body. Independent of the verdict, because that is
+  // exactly the case the old countdown hid (see fact-check-verdict.ts).
+  if (status === 'completed' && live.inserted > 0) {
     issues.push({
-      id: 'fact-check-corrected-not-rechecked',
+      id: 'fact-check-tool-wording-in-text',
       severity: 'warning',
       title:
-        live.correctedInaccurate === 1
-          ? 'A contradicted claim was revised but not re-checked'
-          : `${live.correctedInaccurate} contradicted claims were revised but not re-checked`,
+        live.inserted === 1
+          ? '1 passage may carry wording inserted from a Studio fact-check suggestion'
+          : `${live.inserted} passages may carry wording inserted from Studio fact-check suggestions`,
       detail:
-        'The evidence contradicted this claim, and the suggested revision has been ' +
-        'inserted — but nothing has verified the new wording. An applied revision ' +
-        'is a model’s proposal placed by hand, not a re-verified fact. Re-run the ' +
-        'fact-check before publishing, or satisfy yourself the new sentence is right.',
-    })
-  } else if (live.addressed) {
-    // Not adverse any more, but not confirmed either: the revisions were
-    // inserted by hand and nothing has checked the new wording against
-    // evidence. Saying nothing here would let a stale clean-looking report
-    // stand in for one.
-    issues.push({
-      id: 'fact-check-stale',
-      severity: 'warning',
-      title: 'The fact-check predates your revisions',
-      detail:
-        `All ${live.applied} flagged claim${live.applied === 1 ? '' : 's'} have been addressed, ` +
-        'but the report describes the article as it was before those edits. Nothing ' +
-        'has verified the new wording. Re-run the fact-check to confirm it.',
+        'An earlier version of Studio could put the tool’s suggested wording into the ' +
+        'body, and this report records that it did. Nobody has ruled on that wording; ' +
+        'on 6 December 2026 most such insertions on one Briefing were ruled wrong. Have ' +
+        'the fact-checker check each of those passages before publishing.',
     })
   }
 
