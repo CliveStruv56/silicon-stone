@@ -85,7 +85,7 @@ export interface CrosswalkRow {
  */
 export const NIST_COLUMN = {
   label: 'Silicon & Stone’s reading. NIST’s crosswalk list has no mapping to the adopted AI Act.',
-  checkedAt: '2026-11-29',
+  checkedAt: '2026-12-09',
   versionLine:
     'The NIST ratings on this page use version 1.0 of the AI Risk Management Framework (AI RMF), which the US National Institute of Standards and Technology (NIST) published in January 2023. NIST says a revised version is in progress.',
   profileLine: 'NIST published AI 600-1, the Generative AI Profile, in July 2024.',
