@@ -29,7 +29,7 @@ import { headlineFor } from '@/lib/working-map/markdown'
 import type { PencilNotes, Thing, WorkingMapResult as Result } from '@/lib/working-map/types'
 
 const pencilInput =
-  'w-full border-0 border-b border-dashed border-text-muted/60 bg-transparent px-0 py-1 text-sm text-text-primary outline-none placeholder:text-text-muted/70 focus:border-stone-teal print:placeholder:text-transparent'
+  'w-full border-0 border-b border-dashed border-text-muted/60 bg-transparent px-0 py-1 text-sm text-text-primary placeholder:text-text-muted/70 focus:border-solid focus:border-stone-teal focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-teal print:placeholder:text-transparent'
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return <h2 className="mb-3 text-xl font-bold text-text-primary">{children}</h2>
@@ -113,7 +113,7 @@ export function WorkingMapResultView({
         <p className="mb-3 rounded-md border border-silicon-amber/40 bg-silicon-amber/10 p-3 text-sm font-medium text-text-primary print:border-black">
           {C.firstDraft}
         </p>
-        <h1 className="text-2xl font-bold text-text-primary sm:text-3xl">{headlineFor(result)}</h1>
+        <h1 data-wm-focus="" tabIndex={-1} className="text-2xl font-bold text-text-primary focus:outline-none sm:text-3xl">{headlineFor(result)}</h1>
         <p className="mt-2 font-mono text-xs text-text-muted">
           {C.versionLabel}: {result.version}
         </p>

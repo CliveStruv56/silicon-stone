@@ -5,7 +5,9 @@
  *
  * Runs entirely in the browser. Answers, anything typed and the swap-test
  * ticks are kept in this browser's local storage (`saved-answers.ts`) so a
- * refresh does not lose them; the visitor can clear them. Nothing is sent to
+ * refresh does not lose them; the visitor can clear them, and they are
+ * removed on the first read more than `KEPT_ANSWERS_DAYS` after their last
+ * change (Clive, 9 December 2026). Nothing is sent to
  * a server and no cookie is set. No email is needed to see, print or download
  * the result; the newsletter card below the result is optional and sends only
  * the address typed into it. The result comes from `buildWorkingMap()`, a
@@ -50,10 +52,20 @@ function downloadText(text: string, filename: string) {
 
 const today = () => new Date().toISOString().slice(0, 10)
 
+/**
+ * Focus target for a screen change. On every screen the first element
+ * carrying this attribute is where focus goes when the visitor moves to it:
+ * the intro's notice if one shows, otherwise the screen's h1. Focus on a
+ * heading makes a screen reader read it, so the change is announced without
+ * a second live region.
+ */
+const FOCUS_MARK = 'data-wm-focus'
+const focusTarget = { [FOCUS_MARK]: '', tabIndex: -1 } as const
+
 function SavedNotice({ saved, cleared, onResume, onClear }: { saved: boolean; cleared: boolean; onResume: () => void; onClear: () => void }) {
   if (cleared) {
     return (
-      <p role="status" className="mb-6 rounded-md border border-border-subtle bg-stone-charcoal/60 p-3 text-sm text-text-primary">
+      <p role="status" {...focusTarget} className="mb-6 rounded-md border border-border-subtle bg-stone-charcoal/60 p-3 text-sm text-text-primary focus:outline-none">
         {SAVED.cleared}
       </p>
     )
@@ -61,7 +73,7 @@ function SavedNotice({ saved, cleared, onResume, onClear }: { saved: boolean; cl
   if (!saved) return null
   return (
     <div className="mb-6 flex flex-col gap-3 rounded-md border border-stone-teal/40 bg-stone-teal/5 p-3 sm:flex-row sm:items-center">
-      <p className="flex-1 text-sm text-text-primary">{SAVED.found}</p>
+      <p {...focusTarget} className="flex-1 text-sm text-text-primary focus:outline-none">{SAVED.found}</p>
       <div className="flex flex-wrap gap-2">
         <Button type="button" size="sm" onClick={onResume} className="bg-stone-teal text-ink-on-accent hover:bg-stone-teal/90">
           {SAVED.resume}
@@ -83,8 +95,10 @@ function SavedNotice({ saved, cleared, onResume, onClear }: { saved: boolean; cl
  * always mounted and empty when there is nothing to say, so the polite live
  * region announces the notice when it appears. Compact, opaque, hidden in print.
  * It sits above the site header (which is itself sticky, and returns on a
- * phone when the visitor scrolls up), and while it shows the page's scroll
- * padding equals its height, so a field tabbed into is never left under it.
+ * phone when the visitor scrolls up). While it shows, the page's scroll
+ * padding is the taller of the bar and the site header (the header's height
+ * changes with the width: 64, 93 and 70px at 768, 1024 and 1280), so a field
+ * scrolled or tabbed to is never left under either.
  */
 function ReplaceBar({ show, onReplace, onKeep }: { show: boolean; onReplace: () => void; onKeep: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -92,10 +106,13 @@ function ReplaceBar({ show, onReplace, onKeep }: { show: boolean; onReplace: () 
     const root = document.documentElement
     const el = ref.current
     if (!show || !el) return
-    const apply = () => root.style.setProperty('scroll-padding-top', `${el.offsetHeight}px`)
+    // The site header: the page's only header outside <main>.
+    const header = document.querySelector<HTMLElement>('header:not(main header)')
+    const apply = () => root.style.setProperty('scroll-padding-top', `${Math.max(el.offsetHeight, header?.offsetHeight ?? 0)}px`)
     apply()
     const ro = new ResizeObserver(apply)
     ro.observe(el)
+    if (header) ro.observe(header)
     return () => {
       ro.disconnect()
       root.style.removeProperty('scroll-padding-top')
@@ -140,7 +157,7 @@ function Intro({
             <Badge variant="outline" className="mb-4 border-stone-teal text-stone-teal">
               {HERO.badge}
             </Badge>
-            <h1 className="mb-3 text-3xl font-bold text-text-primary sm:text-4xl">{HERO.title}</h1>
+            <h1 {...focusTarget} className="mb-3 text-3xl font-bold text-text-primary focus:outline-none sm:text-4xl">{HERO.title}</h1>
             <p className="max-w-3xl text-lg text-text-muted">{HERO.intro}</p>
             <p className="mt-2 max-w-3xl text-text-muted">{HERO.use}</p>
             <p className="mt-4 max-w-3xl border-l-4 border-silicon-amber pl-4 text-text-primary">{HERO.point}</p>
@@ -199,7 +216,14 @@ function Intro({
 }
 
 export function WorkingMapStarter() {
-  const [stage, setStage] = useState<Stage>('intro')
+  const [stage, setStageNow] = useState<Stage>('intro')
+  /** Counts the visitor's own moves, so focus moves only for them, never for the restore on load. */
+  const [arrivals, setArrivals] = useState(0)
+  const arrived = useRef(0)
+  const setStage = (next: Stage) => {
+    setArrivals((n) => n + 1)
+    setStageNow(next)
+  }
   const [session, dispatch] = useReducer(sessionReducer, undefined, initialSession)
   const { answers, pencil, swapTicks, source } = session
   const [cleared, setCleared] = useState(false)
@@ -213,7 +237,8 @@ export function WorkingMapStarter() {
     const saved = loadSaved(SWAP_TEST.length)
     if (saved && hasContent(saved)) {
       lastStage.current = saved.stage
-      setStage(saved.stage)
+      // Restored, not moved to: the page does not take focus on load.
+      setStageNow(saved.stage)
     }
     dispatch({ type: 'loaded', saved })
   }, [])
@@ -229,9 +254,13 @@ export function WorkingMapStarter() {
     if (plan) writeSaved(plan)
   }, [session, stage])
 
+  // Each new screen starts at the top. When the visitor moved there, focus goes to its start (see FOCUS_MARK).
   useEffect(() => {
     window.scrollTo({ top: 0 })
-  }, [stage])
+    if (arrivals === arrived.current) return
+    arrived.current = arrivals
+    document.querySelector<HTMLElement>(`[${FOCUS_MARK}]`)?.focus({ preventScroll: true })
+  }, [stage, arrivals])
 
   /** Is anything of the visitor's already kept in this browser? Read at the moment of the change. */
   const keptNow = () => {

@@ -7,7 +7,7 @@
  * is added and the new fingerprint is recorded. Content and version move
  * together, or a fact-checked result can no longer be traced to its text.
  */
-export const MAP_PACK_DATE = '2026-12-08e'
+export const MAP_PACK_DATE = '2026-12-09a'
 export const MAP_PACK_VERSION = `Map pack ${MAP_PACK_DATE}`
 
 export const MAP_PACK_CHANGELOG: { version: string; note: string }[] = [
@@ -39,7 +39,11 @@ export const MAP_PACK_CHANGELOG: { version: string; note: string }[] = [
     version: '2026-12-08e',
     note: 'Round seven: the highlighted-links legend now names the answers that trigger it: "Highlighted: a link through a supplier you said you could not replace, or were not sure you could." Wording only; rules and answer ids are unchanged.',
   },
+  {
+    version: '2026-12-09a',
+    note: 'Kept answers expire (Clive, 9 December 2026): new KEPT_ANSWERS_DAYS (30), and the privacy line says that answers with no change for that many days are removed when the visitor next opens the tool. Rules and answer ids are unchanged.',
+  },
 ]
 
 /** sha256 of the pack content (see pack-version.test.ts). Update only together with MAP_PACK_DATE. */
-export const MAP_PACK_FINGERPRINT = 'bec79dd124885c380d15ad022f68c7f58f00d715c0caadaef1a2325345799f99'
+export const MAP_PACK_FINGERPRINT = '56471c683ed0fba00e4eeb3d3b4fe1206557e3617d5f20cd7c3eef0904e7ce89'

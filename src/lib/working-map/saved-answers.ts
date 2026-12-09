@@ -16,14 +16,29 @@
  * The page copy that describes this (`SAVED`, `PRIVACY_LINE`, the
  * "Yours to keep" tile and `pencilPrivacy`) is a privacy claim and must stay
  * exactly true of this file.
+ *
+ * Expiry (Clive, 9 December 2026, replacing "no expiry" of 6 December): the
+ * entry carries `changedAt`, the time its content (answers, typed text,
+ * ticks) last changed. The screen reached is not content: moving between
+ * screens, loading the page or saving identical content leaves `changedAt`
+ * alone. Content is compared after cleaning, as the page reads it back, so a
+ * pack change or a clean-up of the stored shape is not a change either. On
+ * every read, an entry last changed more than `KEPT_ANSWERS_DAYS` ago is
+ * removed before anything from it is returned. An entry with no date, an
+ * unreadable date or a date in the future is stamped with the time it is
+ * read, so it expires `KEPT_ANSWERS_DAYS` after that. An unreadable entry is
+ * removed. Every function takes the current time, so tests can set the clock.
  */
 import { Q_OFFER, Q_SECTOR, Q_SIZE, Q_SUPPLIERS, Q_SWITCH, Q_WHERE, Q_OWN_QUESTION, SCREENS } from './content/questions'
+import { KEPT_ANSWERS_DAYS } from './content/page-copy'
 import { EMPTY_ANSWERS, MAX_TEST_QUESTIONS, offeredJobs, offeredQuestions } from './engine'
 import type { Answers, JobStatus, PencilNotes } from './types'
 
 export const STORAGE_KEY = 'ss-working-map-starter'
 /** Bumped if the saved shape changes; an entry with another version is ignored. */
 export const STORAGE_VERSION = 1
+/** How long kept answers last after their last change. The one place the period is set is `KEPT_ANSWERS_DAYS`. */
+export const KEPT_ANSWERS_MS = KEPT_ANSWERS_DAYS * 24 * 60 * 60 * 1000
 
 /** Where the visitor was: a question screen (0-based) or the result. The intro is never saved. */
 export type SavedStage = number | 'result'
@@ -96,6 +111,11 @@ function sanitisePencil(raw: unknown): PencilNotes {
 
 /** Parse a stored string. Anything unreadable, or from another storage version, is nothing saved. */
 export function sanitiseSaved(text: string | null, swapCount: number): SavedState | null {
+  return parseEntry(text, swapCount)?.state ?? null
+}
+
+/** The cleaned state and the raw `changedAt` value (unchecked), or null when the text is not a readable entry. */
+function parseEntry(text: string | null, swapCount: number): { state: SavedState; changedAt: unknown } | null {
   if (!text) return null
   let raw: unknown
   try {
@@ -110,7 +130,7 @@ export function sanitiseSaved(text: string | null, swapCount: number): SavedStat
   let stage: SavedStage = 0
   if (raw.stage === 'result') stage = 'result'
   else if (typeof raw.stage === 'number' && Number.isInteger(raw.stage) && raw.stage >= 0 && raw.stage < SCREENS.length) stage = raw.stage
-  return { answers, pencil: sanitisePencil(raw.pencil), swapTicks, stage }
+  return { state: { answers, pencil: sanitisePencil(raw.pencil), swapTicks, stage }, changedAt: raw.changedAt }
 }
 
 /** True when the state holds anything the visitor chose or typed. */
@@ -124,8 +144,55 @@ export function hasContent(state: SavedState): boolean {
   )
 }
 
-export function serialiseSaved(state: SavedState): string {
-  return JSON.stringify({ v: STORAGE_VERSION, ...state })
+/** Stable text: object keys sorted, so the same content in another key order compares equal. */
+function stable(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stable).join(',')}]`
+  if (value && typeof value === 'object') {
+    const entries = Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${stable(v)}`).join(',')}}`
+  }
+  return JSON.stringify(value)
+}
+
+/**
+ * The content that dates an entry: answers, typed text and ticks, cleaned as
+ * they would be read back. The screen reached is left out on purpose.
+ */
+export function contentKey(state: SavedState, swapCount: number): string {
+  const cleaned = sanitiseSaved(JSON.stringify({ v: STORAGE_VERSION, ...state }), swapCount)
+  if (!cleaned) return ''
+  return stable({ answers: cleaned.answers, pencil: cleaned.pencil, swapTicks: cleaned.swapTicks })
+}
+
+export function serialiseSaved(state: SavedState, changedAt?: number): string {
+  return JSON.stringify(changedAt === undefined ? { v: STORAGE_VERSION, ...state } : { v: STORAGE_VERSION, ...state, changedAt })
+}
+
+/** A usable date: a whole number of milliseconds, after 1970 and not after `now`. */
+const validDate = (v: unknown, now: number): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v > 0 && v <= now
+
+/** True when an entry last changed at `changedAt` has outlived the keeping period at `now`. */
+export const isExpired = (changedAt: number, now: number): boolean => now - changedAt > KEPT_ANSWERS_MS
+
+/**
+ * What a read of the stored text means at `now`:
+ *   - 'none'   nothing is stored
+ *   - 'remove' unreadable, or older than the keeping period: remove it, return nothing
+ *   - 'keep'   in date: return it as it is
+ *   - 'stamp'  no usable date: return it, and write it back dated `now`
+ */
+export type ReadOutcome =
+  | { kind: 'none' }
+  | { kind: 'remove' }
+  | { kind: 'keep' | 'stamp'; state: SavedState; changedAt: number }
+
+export function readEntry(text: string | null, swapCount: number, now: number): ReadOutcome {
+  if (text === null) return { kind: 'none' }
+  const parsed = parseEntry(text, swapCount)
+  if (!parsed) return { kind: 'remove' }
+  if (!validDate(parsed.changedAt, now)) return { kind: 'stamp', state: parsed.state, changedAt: now }
+  if (isExpired(parsed.changedAt, now)) return { kind: 'remove' }
+  return { kind: 'keep', state: parsed.state, changedAt: parsed.changedAt }
 }
 
 /** The browser's storage, or null where it is blocked (private modes, strict settings). Never throws. */
@@ -137,20 +204,53 @@ function storage(): Storage | null {
   }
 }
 
-export function loadSaved(swapCount: number): SavedState | null {
+/**
+ * Read the kept answers. An expired or unreadable entry is removed first and
+ * nothing is returned; an undated one is stamped with `now`.
+ */
+export function loadSaved(swapCount: number, now: number = Date.now()): SavedState | null {
   try {
-    return sanitiseSaved(storage()?.getItem(STORAGE_KEY) ?? null, swapCount)
+    const s = storage()
+    if (!s) return null
+    const outcome = readEntry(s.getItem(STORAGE_KEY), swapCount, now)
+    if (outcome.kind === 'none') return null
+    if (outcome.kind === 'remove') {
+      s.removeItem(STORAGE_KEY)
+      return null
+    }
+    if (outcome.kind === 'stamp') {
+      try {
+        s.setItem(STORAGE_KEY, serialiseSaved(outcome.state, outcome.changedAt))
+      } catch {
+        // Storage full: the entry is still returned for this visit.
+      }
+    }
+    return outcome.state
   } catch {
     return null
   }
 }
 
-export function writeSaved(state: SavedState): void {
+/**
+ * Keep the state. `changedAt` moves to `now` only when the content differs
+ * from what is stored (compared cleaned); otherwise the stored date stays,
+ * however old. Nothing is written when the text would not change.
+ */
+export function writeSaved(state: SavedState, now: number = Date.now()): void {
   try {
     const s = storage()
     if (!s) return
-    if (hasContent(state)) s.setItem(STORAGE_KEY, serialiseSaved(state))
-    else s.removeItem(STORAGE_KEY)
+    if (!hasContent(state)) {
+      s.removeItem(STORAGE_KEY)
+      return
+    }
+    const swapCount = state.swapTicks.length
+    const previousText = s.getItem(STORAGE_KEY)
+    const previous = parseEntry(previousText, swapCount)
+    const sameContent = previous !== null && contentKey(previous.state, swapCount) === contentKey(state, swapCount)
+    const changedAt = sameContent && validDate(previous.changedAt, now) ? previous.changedAt : now
+    const text = serialiseSaved(state, changedAt)
+    if (text !== previousText) s.setItem(STORAGE_KEY, text)
   } catch {
     // Storage full or blocked: the tool still works for this visit.
   }

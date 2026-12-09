@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { KEPT_ANSWERS_DAYS } from '@/lib/working-map/content/page-copy'
 
 import { Header, Footer } from '@/components/layout'
 import { Badge } from '@/components/ui/badge'
@@ -80,7 +81,7 @@ export default function PrivacyPage() {
                 </li>
                 <li className="flex items-start gap-2">
                   <span className="text-stone-teal mt-1">-</span>
-                  <span><strong className="text-text-primary">Assessments in progress:</strong> The AI Act Compliance Checker keeps your answers on our server against an anonymous identifier held in a cookie, so a refresh does not lose them. They are deleted 24 hours after you last open or use the Checker, and are not linked to you. The Working Map Starter keeps your answers in your own browser only, so a refresh does not lose them. They are not sent to us. We set no expiry date, so they stay until you clear them, unless your browser removes them first: Safari, for example, removes a site’s stored data after seven days of use in which you have not used the site. To clear them, use “Clear my answers” on the opening screen, or “Clear my answers and start again” on the result screen. Clearing this site’s data in your browser settings also removes them. The Supply Chain Mapper, Scenario Modeler and Policy Stress-Test do not save your answers, so a refresh clears them.</span>
+                  <span><strong className="text-text-primary">Assessments in progress:</strong> The AI Act Compliance Checker keeps your answers on our server against an anonymous identifier held in a cookie, so a refresh does not lose them. They are deleted 24 hours after you last open or use the Checker, and are not linked to you. The Working Map Starter keeps your answers in your own browser only, so a refresh does not lose them. They are not sent to us. If you make no change to them for {KEPT_ANSWERS_DAYS} days, the tool removes them the next time you open it, before it shows anything. Your browser may also remove them sooner. To clear them sooner, use “Clear my answers” on the opening screen, or “Clear my answers and start again” on the result screen. Clearing this site’s data in your browser settings also removes them. The Supply Chain Mapper, Scenario Modeler and Policy Stress-Test do not save your answers, so a refresh clears them.</span>
                 </li>
               </ul>
             </div>
@@ -178,9 +179,20 @@ export default function PrivacyPage() {
             <div>
               <h2 className="text-xl font-semibold text-text-primary mb-3">Cookies</h2>
               <p className="text-text-muted leading-relaxed">
-                We use only essential cookies required for the website to function (such as
+                The only cookies we use are essential ones required for the website to function (such as
                 authentication for the admin area). We do not use tracking cookies, advertising
                 cookies, or third-party cookies for analytics.
+              </p>
+              <p className="text-text-muted leading-relaxed mt-3">
+                The site also keeps a few small items in your browser’s own storage. Some are
+                written without you doing anything: a count of your visits and how far you have
+                read in a series. The count decides when we offer to add the site to your home
+                screen. Others are written only when you act. They hold display choices such as
+                theme and text size, and prompts you have closed or answered. On a phone, the
+                bottom menu notes where you were on a page, so you can return to it. Your Working
+                Map Starter answers are kept the same way, as described above. These items stay in
+                your browser and are not sent to us. To remove them, clear this site’s data in
+                your browser settings.
               </p>
               <p className="text-text-muted leading-relaxed mt-3">
                 Some articles carry a YouTube video. Nothing is requested from YouTube or Google

@@ -170,7 +170,7 @@ function ScreenCannotSee({ answers, patch }: { answers: Answers; patch: Patch })
           placeholder={Q_OWN_QUESTION.placeholder}
           rows={2}
           aria-label={Q_OWN_QUESTION.label}
-          className="w-full rounded-md border border-border-subtle bg-stone-charcoal px-3 py-2 text-sm text-text-primary outline-none focus:border-stone-teal"
+          className="w-full rounded-md border border-border-subtle bg-stone-charcoal px-3 py-2 text-sm text-text-primary focus:border-stone-teal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-teal"
         />
         <p className="mt-1 text-xs text-text-muted">{fill(UI.charactersLeft, { n: left })}</p>
       </Question>
@@ -266,7 +266,7 @@ export function QuestionScreens({
   const complete = screenComplete(screen, answers)
   const last = screen === SCREENS.length - 1
   return (
-    <section className="mx-auto max-w-3xl px-4 py-10 sm:px-6 lg:px-8" aria-labelledby="wm-screen-title">
+    <section data-wm-screen="" className="mx-auto max-w-3xl px-4 py-10 sm:px-6 lg:px-8" aria-labelledby="wm-screen-title">
       <div className="mb-2 font-mono text-xs uppercase tracking-wider text-stone-teal">
         {fill(FLOW.progress, { n: screen + 1, total: SCREENS.length })}
       </div>
@@ -275,9 +275,10 @@ export function QuestionScreens({
           <div key={s.id} className={`h-1 flex-1 rounded ${i <= screen ? 'bg-stone-teal' : 'bg-border-subtle'}`} />
         ))}
       </div>
-      <h2 id="wm-screen-title" className="mb-6 text-2xl font-bold text-text-primary">
+      {/* The screen's one h1, and where focus goes when the visitor arrives (WorkingMapStarter's FOCUS_MARK). */}
+      <h1 id="wm-screen-title" data-wm-focus="" tabIndex={-1} className="mb-6 text-2xl font-bold text-text-primary focus:outline-none">
         {SCREENS[screen].title}
-      </h2>
+      </h1>
       {screen === 0 && <ScreenBusiness answers={answers} patch={patch} />}
       {screen === 1 && <ScreenCannotSee answers={answers} patch={patch} />}
       {screen === 2 && <ScreenAi answers={answers} patch={patch} />}

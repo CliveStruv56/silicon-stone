@@ -128,8 +128,15 @@ export const REPLACE = {
   keep: 'Keep my saved answers',
 }
 
-export const PRIVACY_LINE =
-  'Your answers are kept in this browser only, so a refresh does not lose them. They are not sent to us, and you do not need to give your email.'
+/**
+ * How many days kept answers last after the visitor's last change (Clive,
+ * 9 December 2026). The one place the period is set: `saved-answers.ts`
+ * works the expiry out from it, and every sentence that states it (here and
+ * on the privacy page) is built from it, so the two cannot drift.
+ */
+export const KEPT_ANSWERS_DAYS = 30
+
+export const PRIVACY_LINE = `Your answers are kept in this browser only, so a refresh does not lose them. If you make no change for ${KEPT_ANSWERS_DAYS} days, they are removed when you next open this tool. They are not sent to us, and you do not need to give your email.`
 
 /** The Markdown download's file name. */
 export const DOWNLOAD_FILENAME = 'working-map-{date}.md'

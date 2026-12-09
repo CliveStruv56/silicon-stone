@@ -498,4 +498,16 @@ html.dark {
   .wm-print-root .wm-chip:not(:last-child)::after { content: ","; }
   .wm-print-root .wm-links { columns: 2; column-gap: 12pt; margin-top: 3pt !important; }
   .wm-print-root input { border-bottom: 1px solid #000 !important; padding: 0 !important; }
+  /* A heading never ends a page away from its content: it moves to the next
+     page with the first lines under it. */
+  .wm-print-root h1, .wm-print-root h2, .wm-print-root h3, .wm-print-root h4 {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+  /* A printed question screen is the screen alone. The site footer's link
+     lists (h3) would otherwise follow the screen's h1 with no h2 between,
+     because the band that holds the h2 is not printed. */
+  body:has([data-wm-screen]) footer {
+    display: none !important;
+  }
 }
